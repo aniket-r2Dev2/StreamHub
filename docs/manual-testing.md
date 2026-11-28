@@ -14,3 +14,5 @@ Run on macOS 15.5+ using a local development build.
 - Confirm camera/microphone requests are denied and sandbox entitlements are minimal.
 
 Record macOS, Xcode, provider, playback, sign-in, fullscreen and fallback results. Do not treat a successful page load as proof of DRM compatibility.
+
+CI includes a synthetic H.264 decode/seek smoke test using the production WebKit configuration (no provider or DRM) and captures an actual app launch screenshot. The development artifact is locally signed for CI, not Developer ID signed or notarized; it is not a public release.

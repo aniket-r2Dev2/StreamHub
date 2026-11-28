@@ -10,6 +10,10 @@ final class StreamHubUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["YouTube"].exists)
         XCTAssertFalse(app.staticTexts["JioCinema"].exists)
         XCTAssertFalse(app.staticTexts["Disney+ Hotstar"].exists)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "StreamHub-v1.1-launch"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
     }
 
     @MainActor

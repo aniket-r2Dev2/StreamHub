@@ -4,7 +4,7 @@ Thank you for your interest in contributing to StreamHub! This document outlines
 
 ## Code Ownership
 
-This project is owned and maintained by Aniket (gitforaniket). By contributing to this project, you agree that:
+This project is owned and maintained by Aniket (aniket-r2Dev2). By contributing to this project, you agree that:
 
 1. **Contributor Licensing**: All contributions are made under the same MIT License
 2. **Copyright Assignment**: Contributors retain copyright to their individual contributions

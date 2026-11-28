@@ -1,0 +1,45 @@
+name: macOS CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode version
+        run: xcodebuild -version
+      - name: Validate property lists
+        run: plutil -lint StreamHub/Info.plist StreamHub/StreamHub.entitlements StreamHub.xcodeproj/project.pbxproj
+      - name: Build and run unit tests and offline UI smoke tests
+        run: |
+          set -o pipefail
+          xcodebuild test -project StreamHub.xcodeproj -scheme StreamHub \
+            -derivedDataPath "$RUNNER_TEMP/StreamHubBuild" -resultBundlePath "$RUNNER_TEMP/StreamHubTests.xcresult" \
+            -destination 'platform=macOS' -only-testing:StreamHubTests -only-testing:StreamHubUITests/StreamHubUITests \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= \
+            -parallel-testing-enabled NO
+
+      - name: Package development app
+        run: |
+          mkdir -p "$RUNNER_TEMP/streamhub-artifacts"
+          ditto -c -k --keepParent "$RUNNER_TEMP/StreamHubBuild/Build/Products/Debug/StreamHub.app" "$RUNNER_TEMP/streamhub-artifacts/StreamHub-macOS-development.zip"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/StreamHubTests.xcresult" --output-path "$RUNNER_TEMP/streamhub-artifacts/screenshots"
+      - name: Upload development build and screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: StreamHub-macOS-development
+          path: ${{ runner.temp }}/streamhub-artifacts
+          retention-days: 14

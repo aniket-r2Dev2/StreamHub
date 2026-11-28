@@ -1,41 +1,45 @@
-//
-//  StreamHubUITests.swift
-//  StreamHubUITests
-//
-//  Created by Aniket's Mac on 31/08/25.
-//
-
 import XCTest
 
 final class StreamHubUITests: XCTestCase {
-
-    override func setUpWithError() throws {
-        // Put setup code here. This method is called before the invocation of each test method in the class.
-
-        // In UI tests it is usually best to stop immediately when a failure occurs.
-        continueAfterFailure = false
-
-        // In UI tests it’s important to set the initial state - such as interface orientation - required for your tests before they run. The setUp method is a good place to do this.
-    }
-
-    override func tearDownWithError() throws {
-        // Put teardown code here. This method is called after the invocation of each test method in the class.
-    }
-
     @MainActor
-    func testExample() throws {
-        // UI tests must launch the application that they test.
+    func testLaunchAndUpdatedPlatformCatalogue() {
         let app = XCUIApplication()
         app.launch()
-
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
+        XCTAssertTrue(app.buttons["add-platform"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["JioHotstar"].exists)
+        XCTAssertTrue(app.staticTexts["YouTube"].exists)
+        XCTAssertFalse(app.staticTexts["JioCinema"].exists)
+        XCTAssertFalse(app.staticTexts["Disney+ Hotstar"].exists)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "StreamHub-v1.1-launch"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
     }
 
     @MainActor
-    func testLaunchPerformance() throws {
-        // This measures how long it takes to launch your application.
-        measure(metrics: [XCTApplicationLaunchMetric()]) {
-            XCUIApplication().launch()
-        }
+    func testCustomPlatformFormRejectsHTTPAndAcceptsHTTPS() {
+        let app = XCUIApplication()
+        app.launch()
+        let add = app.buttons["add-platform"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.click()
+        let name = app.textFields["platform-name"]
+        let url = app.textFields["platform-url"]
+        let save = app.buttons["save-platform"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertFalse(save.isEnabled)
+
+        name.click()
+        name.typeText("CI Example")
+        url.click()
+        url.typeText("http://example.com")
+        XCTAssertFalse(save.isEnabled)
+
+        url.typeKey("a", modifierFlags: .command)
+        url.typeText("https://example.com")
+        XCTAssertTrue(save.isEnabled)
+        app.buttons["cancel-platform"].click()
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertFalse(name.exists)
     }
 }

@@ -36,6 +36,7 @@ struct ContentView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderless)
+                .accessibilityIdentifier("add-platform")
                 .padding(12)
             }
         } detail: {
@@ -147,12 +148,16 @@ private struct AddPlatformView: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Add custom platform").font(.title2.bold())
             TextField("Platform name", text: $name)
+                .accessibilityIdentifier("platform-name")
             TextField("HTTPS website", text: $url)
+                .accessibilityIdentifier("platform-url")
             Text("Use a trusted official streaming website. HTTP and embedded credentials are not supported.")
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Cancel") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("cancel-platform")
                 Button("Add") {
                     if let platform = manager.addCustomPlatform(name: name, url: url) {
                         onAdd(platform)
@@ -160,6 +165,7 @@ private struct AddPlatformView: View {
                     }
                 }
                 .keyboardShortcut(.defaultAction)
+                .accessibilityIdentifier("save-platform")
                 .disabled(!valid)
             }
         }

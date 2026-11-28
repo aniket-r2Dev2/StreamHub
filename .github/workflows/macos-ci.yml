@@ -23,10 +23,10 @@ jobs:
         run: xcodebuild -version
       - name: Validate property lists
         run: plutil -lint StreamHub/Info.plist StreamHub/StreamHub.entitlements StreamHub.xcodeproj/project.pbxproj
-      - name: Build and run unit tests
+      - name: Build and run unit tests and offline UI smoke tests
         run: |
           set -o pipefail
           xcodebuild test -project StreamHub.xcodeproj -scheme StreamHub \
-            -destination 'platform=macOS' -only-testing:StreamHubTests \
+            -destination 'platform=macOS' -only-testing:StreamHubTests -only-testing:StreamHubUITests/StreamHubUITests \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= \
             -parallel-testing-enabled NO

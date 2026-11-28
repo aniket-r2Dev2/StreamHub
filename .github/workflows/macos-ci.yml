@@ -1,0 +1,32 @@
+name: macOS CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode version
+        run: xcodebuild -version
+      - name: Validate property lists
+        run: plutil -lint StreamHub/Info.plist StreamHub/StreamHub.entitlements StreamHub.xcodeproj/project.pbxproj
+      - name: Build and run unit tests
+        run: |
+          set -o pipefail
+          xcodebuild test -project StreamHub.xcodeproj -scheme StreamHub \
+            -destination 'platform=macOS' -only-testing:StreamHubTests \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= \
+            -parallel-testing-enabled NO

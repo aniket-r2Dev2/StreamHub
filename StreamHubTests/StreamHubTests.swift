@@ -51,3 +51,86 @@ struct StreamHubTests {
         #expect(PlatformManager(defaults: defaults).platforms == PlatformManager.defaultPlatforms)
     }
 }
+
+struct CatalogueTests {
+    private func data(revision: Int = 2, url: String = "https://www.example.org", region: String = "IN", duplicate: Bool = false) throws -> Data {
+        let id = UUID(uuidString: "5a10d000-0000-4000-8000-000000000001")!
+        let entry = Catalogue.Entry(id: id, name: "Example", url: url, icon: "tv", regions: [region],
+                                    categories: ["Movies & TV"], pricing: "free", playbackMode: "browser")
+        return try JSONEncoder().encode(Catalogue(schemaVersion: 1, revision: revision, platforms: duplicate ? [entry, entry] : [entry]))
+    }
+
+    @Test func bundledCatalogueAndStableIDs() throws {
+        let bundled = try #require(Catalogue.bundled)
+        #expect(bundled.platforms.count == 9)
+        #expect(bundled.platforms.map(\.id) == PlatformManager.defaultPlatforms.map(\.id))
+        #expect(bundled.platforms.first?.playbackMode == "browser")
+    }
+
+    @Test func rejectsUntrustedEntriesAndRollback() throws {
+        for url in ["http://example.org", "https://127.0.0.1", "https://example.local", "https://user@example.org",
+                    "https://example.org:8080", "https://example.org/?redirect=x"] {
+            let invalid = try data(url: url)
+            #expect(throws: Catalogue.Invalid.self) { try Catalogue.decode(invalid) }
+        }
+        let duplicated = try data(duplicate: true)
+        #expect(throws: Catalogue.Invalid.self) { try Catalogue.decode(duplicated) }
+        let region = try data(region: "india")
+        #expect(throws: Catalogue.Invalid.self) { try Catalogue.decode(region) }
+        let current = try Catalogue.decode(data(revision: 3))
+        let older = try data(revision: 2)
+        #expect(throws: Catalogue.Invalid.self) { try Catalogue.accepted(older, replacing: current) }
+        let changed = try data(revision: 3, url: "https://other.org")
+        #expect(throws: Catalogue.Invalid.self) { try Catalogue.accepted(changed, replacing: current) }
+        #expect(try Catalogue.accepted(data(revision: 3), replacing: current) == current)
+    }
+
+    @MainActor @Test func refreshCacheFallbackAndPreferences() async throws {
+        let suite = "CatalogueTests." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let manager = PlatformManager(defaults: defaults)
+        let custom = try #require(manager.addCustomPlatform(name: "Mine", url: "example.net"))
+        let updated = try data()
+        let date = Date(timeIntervalSince1970: 100000)
+        await manager.refresh(now: date) { updated }
+        #expect(manager.catalogue?.revision == 2)
+        #expect(manager.platforms.contains(custom))
+        let first = try #require(manager.platforms.first)
+        manager.toggleFavorite(first.id)
+        manager.move(first.id, by: 1)
+        manager.region = "US"
+        #expect(!manager.visiblePlatforms.contains(first))
+        manager.region = "IN"
+        #expect(manager.visiblePlatforms.contains(first))
+        var requested = false
+        await manager.refresh(now: date.addingTimeInterval(60)) { requested = true; return updated }
+        #expect(!requested)
+        await manager.refresh(force: true) { throw Catalogue.Invalid.transport }
+        #expect(manager.refreshFailed)
+        #expect(manager.catalogue?.revision == 2)
+        let restored = PlatformManager(defaults: defaults)
+        #expect(restored.catalogue?.revision == 2)
+        #expect(restored.lastRefresh == date)
+        #expect(restored.favorites.contains(first.id))
+        #expect(restored.platforms.first == custom)
+        #expect(restored.region == "IN")
+    }
+
+    @Test func customImportIsAtomicAndDoesNotTrustIDs() throws {
+        let suite = "CatalogueTests." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let manager = PlatformManager(defaults: defaults)
+        let id = try #require(manager.platforms.first?.id)
+        let item = StreamingPlatform(id: id, name: "Imported", url: "https://example.org", icon: "tv", isCustom: true)
+        let text = try #require(String(data: JSONEncoder().encode([item]), encoding: .utf8))
+        try manager.importCustom(text)
+        try manager.importCustom(text)
+        #expect(manager.platforms.filter(\.isCustom).count == 1)
+        #expect(manager.platforms.last?.id != id)
+        #expect(throws: (any Error).self) { try manager.importCustom("not json") }
+        #expect(manager.platforms.filter(\.isCustom).count == 1)
+        #expect(manager.exportCustom()?.contains("Imported") == true)
+    }
+}

@@ -1,0 +1,17 @@
+name: Catalogue health
+on:
+  schedule:
+    - cron: '37 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and report
+        run: |
+          set -o pipefail
+          python3 scripts/check_catalogue.py --health | tee "$GITHUB_STEP_SUMMARY"

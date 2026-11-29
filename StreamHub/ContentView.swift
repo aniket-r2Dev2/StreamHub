@@ -5,6 +5,9 @@ struct ContentView: View {
     @StateObject private var manager = PlatformManager()
     @State private var selectedID: UUID?
     @State private var showAdd = false
+    @State private var showImport = false
+    @State private var importText = ""
+    @State private var importError = false
     @State private var visibility: NavigationSplitViewVisibility = .all
 
     private var selected: StreamingPlatform? {
@@ -15,10 +18,21 @@ struct ContentView: View {
         NavigationSplitView(columnVisibility: $visibility) {
             List(selection: $selectedID) {
                 Section("Streaming platforms") {
-                    ForEach(manager.platforms) { platform in
-                        Label(platform.name, systemImage: platform.icon)
+                    ForEach(manager.visiblePlatforms) { platform in
+                        HStack {
+                            Label(platform.name, systemImage: platform.icon)
+                            Spacer()
+                            if manager.favorites.contains(platform.id) {
+                                Image(systemName: "star.fill").foregroundStyle(.secondary)
+                            }
+                        }
                             .tag(platform.id)
                             .contextMenu {
+                                Button(manager.favorites.contains(platform.id) ? "Remove favorite" : "Add favorite") {
+                                    manager.toggleFavorite(platform.id)
+                                }
+                                Button("Move up") { manager.move(platform.id, by: -1) }
+                                Button("Move down") { manager.move(platform.id, by: 1) }
                                 if platform.isCustom {
                                     Button("Remove", role: .destructive) {
                                         if selectedID == platform.id { selectedID = nil }
@@ -29,21 +43,72 @@ struct ContentView: View {
                     }
                 }
             }
-            .navigationSplitViewColumnWidth(min: 180, ideal: 230)
+            .safeAreaInset(edge: .top) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Picker("Region", selection: $manager.region) {
+                        Text("All regions").tag("All")
+                        ForEach(manager.availableRegions, id: \.self) { code in
+                            Text(Locale.current.localizedString(forRegionCode: code) ?? code).tag(code)
+                        }
+                    }
+                    .accessibilityIdentifier("region-picker")
+                    Picker("Category", selection: $manager.category) {
+                        Text("All categories").tag("All")
+                        ForEach(Catalogue.allowedCategories.sorted(), id: \.self) { Text($0).tag($0) }
+                    }
+                    Toggle("Favorites only", isOn: $manager.onlyFavorites)
+                        .accessibilityIdentifier("favorites-filter")
+                }
+                .padding(10)
+            }
+            .navigationSplitViewColumnWidth(min: 220, ideal: 250)
             .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 8) {
+                HStack {
+                    Button {
+                        Task { await manager.refresh(force: true) }
+                    } label: {
+                        Label("Refresh catalogue", systemImage: "arrow.clockwise")
+                    }
+                    .disabled(manager.refreshing || ProcessInfo.processInfo.arguments.contains("--offline-ui-tests"))
+                    .help(manager.refreshFailed ? "Refresh failed; using saved catalogue" : "Check for platform updates")
+                    Spacer()
+                    Menu {
+                        Button("Copy custom platforms as JSON") {
+                            if let json = manager.exportCustom() {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(json, forType: .string)
+                            }
+                        }
+                        Button("Import custom platforms…") { importText = ""; importError = false; showImport = true }
+                    } label: { Image(systemName: "ellipsis.circle") }
+                }
+                Text(manager.refreshFailed ? "Offline · saved catalogue" : manager.lastRefresh.map { "Updated " + $0.formatted(date: .abbreviated, time: .omitted) } ?? "Bundled catalogue")
+                    .font(.caption2).foregroundStyle(.secondary)
                 Button { showAdd = true } label: {
                     Label("Add platform", systemImage: "plus")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("add-platform")
+                }
                 .padding(12)
             }
         } detail: {
             if let platform = selected {
                 if let url = PlatformURL.validated(platform.url) {
-                    PlatformDetail(platform: platform, url: url)
-                        .id(platform.id)
+                    if !platform.isCustom, manager.entry(for: platform.id)?.playbackMode == "browser" {
+                        VStack(spacing: 14) {
+                            Image(systemName: platform.icon).font(.largeTitle)
+                            Text(platform.name).font(.title)
+                            Text("Use your supported browser for this service.").foregroundStyle(.secondary)
+                            Button("Open in Browser") { NSWorkspace.shared.open(url) }
+                                .accessibilityIdentifier("browser-only-open")
+                        }
+                    } else {
+                        PlatformDetail(platform: platform, url: url)
+                            .id(platform.id)
+                    }
                 } else {
                     ContentUnavailableView("Invalid platform URL", systemImage: "exclamationmark.shield",
                                            description: Text("Remove this custom platform and add it again using HTTPS."))
@@ -58,6 +123,29 @@ struct ContentView: View {
             AddPlatformView(manager: manager) { platform in
                 selectedID = platform.id
                 visibility = .all
+            }
+        }
+        .sheet(isPresented: $showImport) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Import custom platforms").font(.headline)
+                Text("Paste JSON exported from StreamHub. Existing platforms are kept.").font(.caption)
+                TextEditor(text: $importText).frame(minHeight: 160).border(Color.secondary)
+                if importError { Text("Invalid platform JSON. No changes were made.").foregroundStyle(.red) }
+                HStack {
+                    Button("Cancel") { showImport = false }
+                    Spacer()
+                    Button("Import") {
+                        do { try manager.importCustom(importText); showImport = false }
+                        catch { importError = true }
+                    }
+                }
+            }.padding(20).frame(width: 460)
+        }
+        .task {
+            guard !ProcessInfo.processInfo.arguments.contains("--offline-ui-tests") else { return }
+            while !Task.isCancelled {
+                await manager.refresh()
+                try? await Task.sleep(for: .seconds(86400))
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .showAddPlatform)) { _ in

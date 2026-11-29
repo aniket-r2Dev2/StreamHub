@@ -19,6 +19,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Validate platform catalogue
+        run: python3 scripts/check_catalogue.py
       - name: Xcode version
         run: xcodebuild -version
       - name: Validate property lists

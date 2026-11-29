@@ -4,6 +4,7 @@ final class StreamHubUITests: XCTestCase {
     @MainActor
     func testLaunchAndUpdatedPlatformCatalogue() {
         let app = XCUIApplication()
+        app.launchArguments = ["--offline-ui-tests"]
         app.launch()
         XCTAssertTrue(app.buttons["add-platform"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["JioHotstar"].exists)
@@ -11,7 +12,7 @@ final class StreamHubUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["JioCinema"].exists)
         XCTAssertFalse(app.staticTexts["Disney+ Hotstar"].exists)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "StreamHub-v1.1-launch"
+        screenshot.name = "StreamHub-v1.2-launch"
         screenshot.lifetime = .keepAlways
         add(screenshot)
     }
@@ -19,6 +20,7 @@ final class StreamHubUITests: XCTestCase {
     @MainActor
     func testCustomPlatformFormRejectsHTTPAndAcceptsHTTPS() {
         let app = XCUIApplication()
+        app.launchArguments = ["--offline-ui-tests"]
         app.launch()
         let add = app.buttons["add-platform"]
         XCTAssertTrue(add.waitForExistence(timeout: 10))

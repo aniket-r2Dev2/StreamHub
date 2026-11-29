@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "platforms": [
+    {
+      "id": "5a10d000-0000-4000-8000-000000000001",
+      "name": "Prime Video",
+      "url": "https://www.primevideo.com",
+      "icon": "play.rectangle.fill",
+      "regions": [
+        "*"
+      ],
+      "categories": [
+        "Movies & TV"
+      ],
+      "pricing": "subscription",
+      "playbackMode": "browser"
+    },
+    {
+      "id": "5a10d000-0000-4000-8000-000000000002",
+      "name": "Netflix",
+      "url": "https://www.netflix.com",
+      "icon": "tv.fill",
+      "regions": [
+        "*"
+      ],
+      "categories": [
+        "Movies & TV"
+      ],
+      "pricing": "subscription",
+      "playbackMode": "browser"
+    },
+    {
+      "id": "5a10d000-0000-4000-8000-000000000003",
+      "name": "JioHotstar",
+      "url": "https://www.hotstar.com",
+      "icon": "star.fill",
+      "regions": [
+        "IN"
+      ],
+      "categories": [
+        "Movies & TV",
+        "Sports"
+      ],
+      "pricing": "mixed",
+      "playbackMode": "embedded"
+    },
+    {
+      "id": "5a10d000-0000-4000-8000-000000000004",
+      "name": "YouTube",
+      "url": "https://www.youtube.com",
+      "icon": "play.circle.fill",
+      "regions": [
+        "*"
+      ],
+      "categories": [
+        "Movies & TV",
+        "Live"
+      ],
+      "pricing": "mixed",
+      "playbackMode": "embedded"
+    },
+    {
+      "id": "5a10d000-0000-4000-8000-000000000005",
+      "name": "ZEE5",
+      "url": "https://www.zee5.com",
+      "icon": "play.square.fill",
+      "regions": [
+        "IN"
+      ],
+      "categories": [
+        "Movies & TV"
+      ],
+      "pricing": "mixed",
+      "playbackMode": "embedded"
+    },
+    {
+      "id": "5a10d000-0000-4000-8000-000000000006",
+      "name": "SonyLIV",
+      "url": "https://www.sonyliv.com",
+      "icon": "rectangle.stack.fill",
+      "regions": [
+        "IN"
+      ],
+      "categories": [
+        "Movies & TV",
+        "Sports"
+      ],
+      "pricing": "mixed",
+      "playbackMode": "embedded"
+    },
+    {
+      "id": "5a10d000-0000-4000-8000-000000000007",
+      "name": "Airtel Xstream",
+      "url": "https://www.airtelxstream.in",
+      "icon": "antenna.radiowaves.left.and.right",
+      "regions": [
+        "IN"
+      ],
+      "categories": [
+        "Movies & TV",
+        "Live"
+      ],
+      "pricing": "mixed",
+      "playbackMode": "embedded"
+    },
+    {
+      "id": "5a10d000-0000-4000-8000-000000000008",
+      "name": "Apple TV",
+      "url": "https://tv.apple.com",
+      "icon": "appletv",
+      "regions": [
+        "*"
+      ],
+      "categories": [
+        "Movies & TV"
+      ],
+      "pricing": "subscription",
+      "playbackMode": "browser"
+    },
+    {
+      "id": "5a10d000-0000-4000-8000-000000000009",
+      "name": "WAVES",
+      "url": "https://www.wavespb.com",
+      "icon": "waveform",
+      "regions": [
+        "IN"
+      ],
+      "categories": [
+        "Movies & TV",
+        "Live"
+      ],
+      "pricing": "mixed",
+      "playbackMode": "embedded"
+    }
+  ]
+}

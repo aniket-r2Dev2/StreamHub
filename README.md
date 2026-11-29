@@ -4,17 +4,28 @@ A free, open-source, native macOS streaming companion. Access official streaming
 
 ## Status
 
-v1.1 is the security and modernization milestone. See the [development roadmap](https://github.com/aniket-r2Dev2/StreamHub/issues/1). Embedded playback and sign-in vary by provider; StreamHub does not bypass DRM, subscriptions or regional restrictions. Use **Open in Browser** when a provider requires a supported browser.
+v1.2 adds a dynamic, offline-capable platform catalogue. See the [development roadmap](https://github.com/aniket-r2Dev2/StreamHub/issues/1). Embedded playback and sign-in vary by provider; StreamHub does not bypass DRM, subscriptions or regional restrictions. Use **Open in Browser** when a provider requires a supported browser.
 
 ## Features
 
 - Native SwiftUI sidebar and system appearance
 - Updated built-in platforms including JioHotstar, YouTube, Netflix, Prime Video, ZEE5, SonyLIV, Airtel Xstream, Apple TV and WAVES
-- Custom HTTPS platforms stored locally
+- Custom HTTPS platforms stored locally; JSON clipboard import/export
+- Region/category filters, favorites and ordering
+- Daily catalogue refresh, last-known-good cache and bundled fallback; manual refresh available
+- Browser-first routing for Netflix, Prime Video and Apple TV (embedded DRM not verified)
 - Persistent WebKit website data; separate application browser sessions from Safari
 - Standard WebKit video fullscreen where supported
 - Current website hostname, navigation controls, retry and default-browser fallback
 - No camera or microphone access; sandboxed with outgoing network access
+
+## Catalogue maintenance
+
+The bundled and remote catalogue share `StreamHub/platforms.json`. The app fetches the public GitHub raw main-branch file over HTTPS, without redirects, cookies or credentials. Updates must increment `revision`; invalid, downgraded or same-revision changed data is rejected. A reviewed main-branch update is the trust boundary for provider URLs. Region metadata is a broad discovery hint, not a guarantee of service or title availability. "All regions" is the default. Custom platforms and favorites stay local.
+
+The daily Catalogue health workflow reports HEAD responses without following redirects or altering URLs. HTTP failures may reflect regional access or bot blocking rather than a broken service. GitHub can disable scheduled workflows on inactive public repositories; monitor the last run. The core app needs no API key or server.
+
+`python3 scripts/check_catalogue.py` validates the file locally; add `--health` for advisory live checks.
 
 ## Build from source (free)
 

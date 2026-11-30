@@ -4,6 +4,8 @@ import AppKit
 struct ContentView: View {
     @StateObject private var manager = PlatformManager()
     @State private var selectedID: UUID?
+    @AppStorage("streamHubAppearance") private var appearance: Appearance = .system
+    @State private var showPalette = false
     @State private var showAdd = false
     @State private var showImport = false
     @State private var importText = ""
@@ -14,9 +16,24 @@ struct ContentView: View {
         manager.platforms.first { $0.id == selectedID }
     }
 
+    private func open(_ id: UUID) {
+        selectedID = id
+        manager.recordOpened(id)
+    }
+
     var body: some View {
         NavigationSplitView(columnVisibility: $visibility) {
             List(selection: $selectedID) {
+                Section {
+                    Button { selectedID = nil } label: {
+                        Label("Home", systemImage: "house")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("sidebar-home")
+                    Button { showPalette = true } label: { Label("Search", systemImage: "magnifyingglass") }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("sidebar-search")
+                }
                 Section("Streaming platforms") {
                     ForEach(manager.visiblePlatforms) { platform in
                         HStack {
@@ -27,6 +44,7 @@ struct ContentView: View {
                             }
                         }
                             .tag(platform.id)
+                            .accessibilityIdentifier("sidebar-platform-\(platform.id.uuidString)")
                             .contextMenu {
                                 Button(manager.favorites.contains(platform.id) ? "Remove favorite" : "Add favorite") {
                                     manager.toggleFavorite(platform.id)
@@ -114,14 +132,35 @@ struct ContentView: View {
                                            description: Text("Remove this custom platform and add it again using HTTPS."))
                 }
             } else {
-                ContentUnavailableView("StreamHub", systemImage: "play.tv",
-                                       description: Text("Choose a streaming platform to get started."))
+                HomeDashboard(manager: manager, onOpen: open, onSearch: { showPalette = true }, onAdd: { showAdd = true })
             }
         }
-        .frame(minWidth: 780, minHeight: 520)
+        .frame(minWidth: 900, minHeight: 600)
+        .preferredColorScheme(appearance.scheme)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Picker("Appearance", selection: $appearance) {
+                        ForEach(Appearance.allCases) { option in Text(option.title).tag(option) }
+                    }
+                } label: { Label("Appearance", systemImage: "circle.lefthalf.filled") }
+                .accessibilityIdentifier("appearance-menu")
+            }
+        }
+        .onChange(of: selectedID) { _, id in
+            if let id { manager.recordOpened(id) }
+        }
+        .onChange(of: manager.platforms) { _, platforms in
+            if let id = selectedID, !platforms.contains(where: { $0.id == id }) { selectedID = nil }
+        }
+        .sheet(isPresented: $showPalette) {
+            PlatformPalette(manager: manager, onOpen: open)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .showPlatformPalette)) { _ in showPalette = true }
+        .onReceive(NotificationCenter.default.publisher(for: .showHome)) { _ in selectedID = nil }
         .sheet(isPresented: $showAdd) {
             AddPlatformView(manager: manager) { platform in
-                selectedID = platform.id
+                open(platform.id)
                 visibility = .all
             }
         }
@@ -195,7 +234,12 @@ private struct PlatformDetail: View {
                         .textSelection(.enabled)
                 }
                 Spacer()
-                if browser.isLoading { ProgressView().controlSize(.small) }
+                if browser.isLoading { ProgressView().controlSize(.small).accessibilityLabel("Loading platform") }
+                Button { NSApp.keyWindow?.toggleFullScreen(nil) } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                }
+                .help("Toggle window fullscreen")
+                .accessibilityLabel("Toggle window fullscreen")
                 Button(action: openBrowser) {
                     Label("Open in Browser", systemImage: "arrow.up.right.square")
                 }
@@ -204,15 +248,17 @@ private struct PlatformDetail: View {
             .buttonStyle(.borderless)
             .padding(12)
             Divider()
+            if browser.isLoading { ProgressView().progressViewStyle(.linear).padding(.horizontal, 12) }
             if let error = browser.error {
                 HStack {
-                    Text(error).font(.callout)
+                    Label(error, systemImage: "exclamationmark.triangle").font(.callout)
                     Spacer()
                     Button("Retry") { send(.reload) }
                     Button("Open in Browser", action: openBrowser)
                 }
                 .padding(10)
                 .background(.regularMaterial)
+                .accessibilityIdentifier("browser-error")
                 Divider()
             }
             WebView(url: url, state: $browser, command: command, commandID: commandID)

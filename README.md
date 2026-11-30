@@ -4,11 +4,13 @@ A free, open-source, native macOS streaming companion. Access official streaming
 
 ## Status
 
-v1.2 adds a dynamic, offline-capable platform catalogue. See the [development roadmap](https://github.com/aniket-r2Dev2/StreamHub/issues/1). Embedded playback and sign-in vary by provider; StreamHub does not bypass DRM, subscriptions or regional restrictions. Use **Open in Browser** when a provider requires a supported browser.
+v1.3 introduces a native home dashboard and platform navigation, on top of the dynamic offline-capable catalogue. See the [development roadmap](https://github.com/aniket-r2Dev2/StreamHub/issues/1). Embedded playback and sign-in vary by provider; StreamHub does not bypass DRM, subscriptions or regional restrictions. Use **Open in Browser** when a provider requires a supported browser.
 
 ## Features
 
-- Native SwiftUI sidebar and system appearance
+- Native SwiftUI home dashboard with platform cards, favorites and recently opened services
+- Platform command palette (Cmd+K), home shortcut (Cmd+0), system/light/dark appearance
+- Native sidebar filters, window fullscreen and improved loading feedback
 - Updated built-in platforms including JioHotstar, YouTube, Netflix, Prime Video, ZEE5, SonyLIV, Airtel Xstream, Apple TV and WAVES
 - Custom HTTPS platforms stored locally; JSON clipboard import/export
 - Region/category filters, favorites and ordering
@@ -50,6 +52,8 @@ xcodebuild test -project StreamHub.xcodeproj -scheme StreamHub \
 
 ## Keyboard shortcuts
 
+- Cmd+K: search all platforms (name, host, category)
+- Cmd+0: home
 - Cmd+N: add platform
 - Cmd+[ / Cmd+]: navigate back / forward
 - Cmd+R: reload

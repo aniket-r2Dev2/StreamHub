@@ -36,6 +36,7 @@ final class PlatformManager: ObservableObject {
     @Published var onlyFavorites = false
     @Published private(set) var favorites: Set<UUID>
     @Published private(set) var order: [UUID]
+    @Published private(set) var recentIDs: [UUID]
     private var custom: [StreamingPlatform]
     private let defaults: UserDefaults
     private static let storageKey = "customPlatforms"
@@ -50,6 +51,7 @@ final class PlatformManager: ObservableObject {
         region = defaults.string(forKey: "catalogueRegion") ?? "All"
         favorites = Set((defaults.stringArray(forKey: "platformFavorites") ?? []).compactMap(UUID.init(uuidString:)))
         order = (defaults.stringArray(forKey: "platformOrder") ?? []).compactMap(UUID.init(uuidString:))
+        recentIDs = Array((defaults.stringArray(forKey: "recentPlatforms") ?? []).compactMap(UUID.init(uuidString:)).prefix(8))
         let bundled = Catalogue.bundled
         let cached = defaults.data(forKey: Self.cacheKey).flatMap { try? Catalogue.accepted($0, replacing: bundled) }
         catalogue = cached ?? bundled
@@ -61,6 +63,33 @@ final class PlatformManager: ObservableObject {
 
     var availableRegions: [String] {
         Array(Set(catalogue?.platforms.flatMap(\.regions).filter { $0 != "*" } ?? [])).sorted()
+    }
+
+    var recentPlatforms: [StreamingPlatform] {
+        recentIDs.compactMap { id in platforms.first { $0.id == id } }
+    }
+
+    func recordOpened(_ id: UUID) {
+        guard platforms.contains(where: { $0.id == id }) else { return }
+        recentIDs.removeAll { $0 == id }
+        recentIDs.insert(id, at: 0)
+        recentIDs = Array(recentIDs.prefix(8))
+        defaults.set(recentIDs.map(\.uuidString), forKey: "recentPlatforms")
+    }
+
+    func clearRecents() {
+        recentIDs = []
+        defaults.removeObject(forKey: "recentPlatforms")
+    }
+
+    func search(_ query: String, in candidates: [StreamingPlatform]? = nil) -> [StreamingPlatform] {
+        let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
+        return (candidates ?? platforms).filter { platform in
+            let metadata = entry(for: platform.id)
+            let text = ([platform.name, PlatformURL.validated(platform.url)?.host ?? "", metadata?.pricing ?? ""] +
+                        (metadata?.categories ?? [])).joined(separator: " ")
+            return terms.allSatisfy { text.localizedStandardContains($0) }
+        }
     }
 
     func entry(for id: UUID) -> Catalogue.Entry? { catalogue?.platforms.first { $0.id == id } }
@@ -113,6 +142,8 @@ final class PlatformManager: ObservableObject {
     func removePlatform(_ platform: StreamingPlatform) {
         guard platform.isCustom else { return }
         custom.removeAll { $0.id == platform.id }
+        recentIDs.removeAll { $0 == platform.id }
+        defaults.set(recentIDs.map(\.uuidString), forKey: "recentPlatforms")
         favorites.remove(platform.id)
         order.removeAll { $0 == platform.id }
         saveCustom()

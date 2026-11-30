@@ -20,8 +20,7 @@ struct HomeDashboard: View {
     let onAdd: () -> Void
 
     private var recents: [StreamingPlatform] {
-        let visible = Set(manager.visiblePlatforms.map(\.id))
-        return manager.recentPlatforms.filter { visible.contains($0.id) }
+        manager.recentPlatforms
     }
 
     var body: some View {
@@ -72,7 +71,6 @@ struct HomeDashboard: View {
                         Button("Clear") { manager.clearRecents() }.buttonStyle(.borderless)
                             .accessibilityIdentifier("clear-recents")
                     }
-                    .accessibilityIdentifier("recents-heading")
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 12) {
                             ForEach(recents) { platform in
@@ -82,6 +80,7 @@ struct HomeDashboard: View {
                                         .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityIdentifier("recent-platform-\(platform.id.uuidString)")
                             }
                         }
                     }
@@ -114,7 +113,7 @@ struct HomeDashboard: View {
             .frame(maxWidth: 1200)
             .frame(maxWidth: .infinity)
         }
-        .accessibilityIdentifier("home-dashboard")
+
     }
 }
 

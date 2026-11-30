@@ -62,12 +62,17 @@ final class StreamHubUITests: XCTestCase {
         XCTAssertTrue(app.buttons["browser-only-open"].waitForExistence(timeout: 5))
         app.typeKey("0", modifierFlags: .command)
         XCTAssertTrue(search.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["clear-recents"].waitForExistence(timeout: 5))
+        let recent = app.buttons["recent-platform-5A10D000-0000-4000-8000-000000000002"]
+        XCTAssertTrue(recent.waitForExistence(timeout: 8), "Opening Netflix should record it in recent history")
+        let clear = app.buttons["clear-recents"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 5))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "StreamHub-dashboard"
         screenshot.lifetime = .keepAlways
         add(screenshot)
-        app.buttons["clear-recents"].click()
-        XCTAssertFalse(app.buttons["clear-recents"].exists)
+        clear.click()
+        let removed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: clear)
+        XCTAssertEqual(XCTWaiter.wait(for: [removed], timeout: 5), .completed)
+        XCTAssertFalse(recent.exists)
     }
 }

@@ -34,6 +34,21 @@ jobs:
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= \
             -parallel-testing-enabled NO
 
+      - name: Export test diagnostics on failure
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/streamhub-diagnostics"
+          if [ -d "$RUNNER_TEMP/StreamHubTests.xcresult" ]; then
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/StreamHubTests.xcresult" --output-path "$RUNNER_TEMP/streamhub-diagnostics/attachments" || true
+            ditto -c -k --keepParent "$RUNNER_TEMP/StreamHubTests.xcresult" "$RUNNER_TEMP/streamhub-diagnostics/tests.zip"
+          fi
+      - name: Upload test diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: StreamHub-test-diagnostics
+          path: ${{ runner.temp }}/streamhub-diagnostics
+          retention-days: 7
       - name: Package development app
         run: |
           mkdir -p "$RUNNER_TEMP/streamhub-artifacts"

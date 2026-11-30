@@ -15,6 +15,16 @@ struct StreamHubApp: App {
                 }
                 .keyboardShortcut("n", modifiers: .command)
             }
+            CommandMenu("Navigate") {
+                Button("Find Platform…") {
+                    NotificationCenter.default.post(name: .showPlatformPalette, object: nil)
+                }
+                .keyboardShortcut("k", modifiers: .command)
+                Button("Home") {
+                    NotificationCenter.default.post(name: .showHome, object: nil)
+                }
+                .keyboardShortcut("0", modifiers: .command)
+            }
             CommandGroup(replacing: .help) {
                 Link("StreamHub Help", destination: URL(string: "https://github.com/aniket-r2Dev2/StreamHub")!)
                 Link("Report an Issue", destination: URL(string: "https://github.com/aniket-r2Dev2/StreamHub/issues")!)
@@ -25,4 +35,6 @@ struct StreamHubApp: App {
 
 extension Notification.Name {
     static let showAddPlatform = Notification.Name("showAddPlatform")
+    static let showPlatformPalette = Notification.Name("showPlatformPalette")
+    static let showHome = Notification.Name("showHome")
 }

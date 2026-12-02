@@ -61,11 +61,29 @@ struct PersonalLibraryView: View {
                 statistic("Watched", count: counts.watched, icon: "checkmark.circle")
                 statistic("Bookmarks", count: counts.bookmarks, icon: "bookmark")
             }
-            Picker("Library section", selection: $tab) {
-                ForEach(LibraryTab.allCases) { item in Text(item.rawValue).tag(item) }
+            HStack(spacing: 4) {
+                ForEach(LibraryTab.allCases) { item in
+                    Button {
+                        tab = item
+                    } label: {
+                        Text(item.rawValue)
+                            .font(.callout.weight(tab == item ? .semibold : .regular))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 7)
+                            .background(
+                                tab == item ? Color.accentColor.opacity(0.16) : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 7)
+                            )
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(item.rawValue)
+                    .accessibilityAddTraits(tab == item ? .isSelected : [])
+                    .accessibilityIdentifier("library-tab-\(item.rawValue.lowercased())")
+                }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            .padding(4)
+            .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
             if let message {
                 Text(message).font(.caption).foregroundStyle(.secondary)
             }

@@ -103,12 +103,21 @@ final class StreamHubUITests: XCTestCase {
         watched.click()
         let removed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.staticTexts["CI Movie"])
         XCTAssertEqual(XCTWaiter.wait(for: [removed], timeout: 5), .completed)
-        let watchedTab = app.buttons["Watched"].firstMatch
+        let watchedTab = app.buttons["library-tab-watched"]
         XCTAssertTrue(watchedTab.waitForExistence(timeout: 5))
         watchedTab.click()
         XCTAssertTrue(app.staticTexts["CI Movie"].waitForExistence(timeout: 5))
         app.buttons["library-toggle-watched"].click()
         let disappeared = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.staticTexts["CI Movie"])
         XCTAssertEqual(XCTWaiter.wait(for: [disappeared], timeout: 5), .completed)
+        let watchlistTab = app.buttons["library-tab-watchlist"]
+        XCTAssertTrue(watchlistTab.waitForExistence(timeout: 5))
+        watchlistTab.click()
+        XCTAssertTrue(app.staticTexts["CI Movie"].waitForExistence(timeout: 5))
+        let historyTab = app.buttons["library-tab-history"]
+        XCTAssertTrue(historyTab.waitForExistence(timeout: 5))
+        historyTab.click()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Marked watched")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Marked unwatched")).firstMatch.waitForExistence(timeout: 5))
     }
 }

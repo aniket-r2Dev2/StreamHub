@@ -21,6 +21,14 @@ v1.4 adds a private personal library on top of the native dashboard and offline-
 - Current website hostname, navigation controls, retry and default-browser fallback
 - No camera or microphone access; sandboxed with outgoing network access
 
+## Discovery (initial TVmaze integration)
+
+Open **Discover** (Cmd+D) to search TV shows, browse country-specific schedules or global streaming-channel episode schedules, filter results by genre/language and save a show to My Library. Search is explicitly submitted. No account or API key is required. TVmaze receives your search/schedule parameters and IP address; your library is not uploaded. Results are cached in memory for 15 minutes, with source fetch time and stale-result messaging.
+
+TV metadata is provided by [TVmaze](https://www.tvmaze.com/) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The app's original code remains MIT; TVmaze-derived metadata is subject to its separate licence, including attribution and share-alike for adapted data. Saved discovery titles retain their TVmaze source links (including in backups); preserve attribution and licence when redistributing TVmaze-derived data. No external artwork or summaries are bundled. See [TVmaze API documentation](https://www.tvmaze.com/api).
+
+Listed network/web-channel information and schedules are not verified streaming availability, prices, free-to-watch offers or trending rankings. General movie discovery, optional TMDB, richer regional availability and recommendations remain future work. Saving a show links to its metadata page, not a playback URL.
+
 ## Personal library
 
 Open **My Library** in the sidebar or press Cmd+L. Add movies, shows and HTTPS bookmarks, manually mark movies or shows watched, and view counts and activity. Opening a saved link requests your default browser; it does not prove playback. Clear activity independently of watched status, or delete a title and its activity.
@@ -60,6 +68,7 @@ xcodebuild test -project StreamHub.xcodeproj -scheme StreamHub \
 
 ## Keyboard shortcuts
 
+- Cmd+D: discovery
 - Cmd+L: personal library
 - Cmd+K: search all platforms (name, host, category)
 - Cmd+0: home

@@ -75,4 +75,60 @@ final class StreamHubUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [removed], timeout: 5), .completed)
         XCTAssertFalse(recent.exists)
     }
+    @MainActor
+    func testPersonalLibraryAddAndMarkWatched() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--offline-ui-tests"]
+        app.launch()
+        let library = app.buttons["sidebar-library"]
+        XCTAssertTrue(library.waitForExistence(timeout: 10))
+        library.click()
+        let addTitle = app.buttons["library-add"]
+        XCTAssertTrue(addTitle.waitForExistence(timeout: 5))
+        addTitle.click()
+        let title = app.textFields["library-title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.click()
+        title.typeText("CI Movie")
+        let save = app.buttons["library-save"]
+        XCTAssertTrue(save.isEnabled)
+        save.click()
+        XCTAssertTrue(app.staticTexts["CI Movie"].waitForExistence(timeout: 5))
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "StreamHub-personal-library"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        let watched = app.buttons["library-toggle-watched"]
+        XCTAssertTrue(watched.waitForExistence(timeout: 5))
+        watched.click()
+        let removed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.staticTexts["CI Movie"])
+        XCTAssertEqual(XCTWaiter.wait(for: [removed], timeout: 5), .completed)
+        let watchedTab = app.buttons["library-tab-watched"]
+        XCTAssertTrue(watchedTab.waitForExistence(timeout: 5))
+        watchedTab.click()
+        XCTAssertTrue(app.staticTexts["CI Movie"].waitForExistence(timeout: 5))
+        app.buttons["library-toggle-watched"].click()
+        let disappeared = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.staticTexts["CI Movie"])
+        XCTAssertEqual(XCTWaiter.wait(for: [disappeared], timeout: 5), .completed)
+        let watchlistTab = app.buttons["library-tab-watchlist"]
+        XCTAssertTrue(watchlistTab.waitForExistence(timeout: 5))
+        watchlistTab.click()
+        XCTAssertTrue(app.staticTexts["CI Movie"].waitForExistence(timeout: 5))
+        let historyTab = app.buttons["library-tab-history"]
+        XCTAssertTrue(historyTab.waitForExistence(timeout: 5))
+        historyTab.click()
+        let count = app.staticTexts["library-history-count"]
+        let recorded = app.descendants(matching: .any).matching(identifier: "library-history-action-markedWatched").firstMatch
+        let reverted = app.descendants(matching: .any).matching(identifier: "library-history-action-markedUnwatched").firstMatch
+        let historyScreenshot = XCTAttachment(screenshot: app.screenshot())
+        historyScreenshot.name = "StreamHub-library-history"
+        historyScreenshot.lifetime = .keepAlways
+        add(historyScreenshot)
+        XCTAssertTrue(count.waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertEqual(count.value as? String, "2 activity entries")
+        XCTAssertTrue(recorded.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(reverted.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertEqual(recorded.value as? String, "Marked watched", recorded.debugDescription)
+        XCTAssertEqual(reverted.value as? String, "Marked unwatched", reverted.debugDescription)
+    }
 }

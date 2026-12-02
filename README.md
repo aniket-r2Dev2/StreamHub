@@ -4,7 +4,7 @@ A free, open-source, native macOS streaming companion. Access official streaming
 
 ## Status
 
-v1.3 introduces a native home dashboard and platform navigation, on top of the dynamic offline-capable catalogue. See the [development roadmap](https://github.com/aniket-r2Dev2/StreamHub/issues/1). Embedded playback and sign-in vary by provider; StreamHub does not bypass DRM, subscriptions or regional restrictions. Use **Open in Browser** when a provider requires a supported browser.
+v1.4 adds a private personal library on top of the native dashboard and offline-capable catalogue. See the [development roadmap](https://github.com/aniket-r2Dev2/StreamHub/issues/1). Embedded playback and sign-in vary by provider; StreamHub does not bypass DRM, subscriptions or regional restrictions. Use **Open in Browser** when a provider requires a supported browser.
 
 ## Features
 
@@ -20,6 +20,14 @@ v1.3 introduces a native home dashboard and platform navigation, on top of the d
 - Standard WebKit video fullscreen where supported
 - Current website hostname, navigation controls, retry and default-browser fallback
 - No camera or microphone access; sandboxed with outgoing network access
+
+## Personal library
+
+Open **My Library** in the sidebar or press Cmd+L. Add movies, shows and HTTPS bookmarks, manually mark movies or shows watched, and view counts and activity. Opening a saved link requests your default browser; it does not prove playback. Clear activity independently of watched status, or delete a title and its activity.
+
+The library uses an initial versioned SwiftData schema and a local-only store (no CloudKit); earlier versions have no library database to migrate. Existing platform preferences and WebKit data are unchanged. If the store cannot be opened, the app keeps the original data and displays an error instead of resetting it.
+
+Use Library options to copy a JSON backup, save it privately, and paste it into Import. Import validates the complete backup, keeps existing IDs and restores history only for newly imported entries. It never overwrites existing items or resurrects cleared history for an existing item. Backups may contain private links; do not save token-bearing links or share backups publicly. Limit: 8 MiB.
 
 ## Catalogue maintenance
 
@@ -52,6 +60,7 @@ xcodebuild test -project StreamHub.xcodeproj -scheme StreamHub \
 
 ## Keyboard shortcuts
 
+- Cmd+L: personal library
 - Cmd+K: search all platforms (name, host, category)
 - Cmd+0: home
 - Cmd+N: add platform

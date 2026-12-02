@@ -13,7 +13,7 @@ private enum LibraryTab: String, CaseIterable, Identifiable {
 struct PersonalLibraryView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \LibraryItem.createdAt, order: .reverse) private var items: [LibraryItem]
-    @Query(sort: \LibraryEvent.date, order: .reverse) private var events: [LibraryEvent]
+    @State private var events: [LibraryEvent] = []
     @State private var tab: LibraryTab = .watchlist
     @State private var search = ""
     @State private var showAdd = false
@@ -65,6 +65,7 @@ struct PersonalLibraryView: View {
                 ForEach(LibraryTab.allCases) { item in
                     Button {
                         tab = item
+                        if item == .history { reloadHistory() }
                     } label: {
                         Text(item.rawValue)
                             .font(.callout.weight(tab == item ? .semibold : .regular))
@@ -159,6 +160,7 @@ struct PersonalLibraryView: View {
                         do {
                             let count = try LibraryRepository.importBackup(backupText, in: context)
                             message = "Imported \(count) new entries."
+                            if tab == .history { reloadHistory() }
                             backupText = ""
                             showImport = false
                         } catch {
@@ -180,7 +182,10 @@ struct PersonalLibraryView: View {
             Button("Cancel", role: .cancel) { deleting = nil }
         }
         .confirmationDialog("Clear all library activity? Watched status is kept.", isPresented: $showClearHistory) {
-            Button("Clear history", role: .destructive) { perform { try LibraryRepository.clearHistory(in: context) } }
+            Button("Clear history", role: .destructive) {
+                perform { try LibraryRepository.clearHistory(in: context) }
+                reloadHistory()
+            }
             Button("Cancel", role: .cancel) {}
         }
         .alert("Library error", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
@@ -198,22 +203,44 @@ struct PersonalLibraryView: View {
     }
 
     private var history: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("\(events.count) activity entries")
+                .font(.caption).foregroundStyle(.secondary)
+                .accessibilityIdentifier("library-history-count")
             if events.isEmpty {
                 ContentUnavailableView("No activity yet", systemImage: "clock",
                                        description: Text("Mark a title watched or open a saved link."))
                     .frame(maxHeight: .infinity)
             } else {
-                List {
-                    ForEach(events) { event in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(items.first { $0.id == event.itemID }?.title ?? "Saved title").font(.headline)
-                            Text(event.label + " · " + event.date.formatted(date: .abbreviated, time: .shortened))
-                                .font(.caption).foregroundStyle(.secondary)
-                        }.padding(.vertical, 4)
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(events) { event in
+                            HStack(alignment: .top, spacing: 10) {
+                                Image(systemName: "clock").foregroundStyle(.secondary)
+                                    .accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(items.first { $0.id == event.itemID }?.title ?? "Saved title")
+                                        .font(.headline)
+                                    Text(event.label)
+                                        .font(.callout)
+                                        .accessibilityIdentifier("library-history-action-\(event.action)")
+                                    Text(event.date.formatted(date: .abbreviated, time: .shortened))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                            }
+                            .padding(10)
+                            Divider()
+                        }
                     }
-                }.listStyle(.inset)
+                }
             }
+        }
+    }
+
+    private func reloadHistory() {
+        perform {
+            events = try context.fetch(FetchDescriptor<LibraryEvent>(sortBy: [SortDescriptor(\.date, order: .reverse)]))
         }
     }
 

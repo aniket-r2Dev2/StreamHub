@@ -117,7 +117,18 @@ final class StreamHubUITests: XCTestCase {
         let historyTab = app.buttons["library-tab-history"]
         XCTAssertTrue(historyTab.waitForExistence(timeout: 5))
         historyTab.click()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Marked watched")).firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Marked unwatched")).firstMatch.waitForExistence(timeout: 5))
+        let count = app.staticTexts["library-history-count"]
+        let recorded = app.descendants(matching: .any).matching(identifier: "library-history-action-markedWatched").firstMatch
+        let reverted = app.descendants(matching: .any).matching(identifier: "library-history-action-markedUnwatched").firstMatch
+        let historyScreenshot = XCTAttachment(screenshot: app.screenshot())
+        historyScreenshot.name = "StreamHub-library-history"
+        historyScreenshot.lifetime = .keepAlways
+        add(historyScreenshot)
+        XCTAssertTrue(count.waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertEqual(count.label, "2 activity entries")
+        XCTAssertTrue(recorded.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(reverted.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(recorded.label.contains("Marked watched"), recorded.debugDescription)
+        XCTAssertTrue(reverted.label.contains("Marked unwatched"), reverted.debugDescription)
     }
 }

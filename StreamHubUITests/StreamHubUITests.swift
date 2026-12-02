@@ -125,10 +125,10 @@ final class StreamHubUITests: XCTestCase {
         historyScreenshot.lifetime = .keepAlways
         add(historyScreenshot)
         XCTAssertTrue(count.waitForExistence(timeout: 8), app.debugDescription)
-        XCTAssertEqual(count.label, "2 activity entries")
+        XCTAssertEqual(count.value as? String, "2 activity entries")
         XCTAssertTrue(recorded.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(reverted.waitForExistence(timeout: 5), app.debugDescription)
-        XCTAssertTrue(recorded.label.contains("Marked watched"), recorded.debugDescription)
-        XCTAssertTrue(reverted.label.contains("Marked unwatched"), reverted.debugDescription)
+        XCTAssertEqual(recorded.value as? String, "Marked watched", recorded.debugDescription)
+        XCTAssertEqual(reverted.value as? String, "Marked unwatched", reverted.debugDescription)
     }
 }

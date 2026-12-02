@@ -131,4 +131,28 @@ final class StreamHubUITests: XCTestCase {
         XCTAssertEqual(recorded.value as? String, "Marked watched", recorded.debugDescription)
         XCTAssertEqual(reverted.value as? String, "Marked unwatched", reverted.debugDescription)
     }
+    @MainActor
+    func testDiscoverySearchAndSaveToLibrary() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--offline-ui-tests"]
+        app.launch()
+        let discover = app.buttons["sidebar-discovery"]
+        XCTAssertTrue(discover.waitForExistence(timeout: 10))
+        discover.click()
+        let query = app.textFields["discovery-query"]
+        XCTAssertTrue(query.waitForExistence(timeout: 5))
+        query.click()
+        query.typeText("CI Discovery")
+        app.buttons["discovery-search"].click()
+        let save = app.buttons["discovery-save-990001"]
+        XCTAssertTrue(save.waitForExistence(timeout: 8), app.debugDescription)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "StreamHub-discovery"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        save.click()
+        XCTAssertFalse(save.isEnabled)
+        app.buttons["sidebar-library"].click()
+        XCTAssertTrue(app.staticTexts["CI Discovery Show"].waitForExistence(timeout: 5), app.debugDescription)
+    }
 }

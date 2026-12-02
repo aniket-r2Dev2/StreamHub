@@ -5,6 +5,7 @@ import SwiftData
 struct ContentView: View {
     let libraryContainer: ModelContainer?
     @State private var showLibrary = false
+    @State private var showDiscovery = false
     @StateObject private var manager = PlatformManager()
     @State private var selectedID: UUID?
     @AppStorage("streamHubAppearance") private var appearance: Appearance = .system
@@ -21,6 +22,7 @@ struct ContentView: View {
 
     private func open(_ id: UUID) {
         showLibrary = false
+        showDiscovery = false
         selectedID = id
         manager.recordOpened(id)
     }
@@ -29,16 +31,21 @@ struct ContentView: View {
         NavigationSplitView(columnVisibility: $visibility) {
             List(selection: $selectedID) {
                 Section {
-                    Button { showLibrary = false; selectedID = nil } label: {
+                    Button { showLibrary = false; showDiscovery = false; selectedID = nil } label: {
                         Label("Home", systemImage: "house")
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("sidebar-home")
-                    Button { selectedID = nil; showLibrary = true } label: {
+                    Button { selectedID = nil; showDiscovery = false; showLibrary = true } label: {
                         Label("My Library", systemImage: "bookmark")
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("sidebar-library")
+                    Button { selectedID = nil; showLibrary = false; showDiscovery = true } label: {
+                        Label("Discover", systemImage: "sparkles")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("sidebar-discovery")
                     Button { showPalette = true } label: { Label("Search", systemImage: "magnifyingglass") }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("sidebar-search")
@@ -122,7 +129,9 @@ struct ContentView: View {
                 .padding(12)
             }
         } detail: {
-            if showLibrary {
+            if showDiscovery {
+                DiscoveryView(libraryContainer: libraryContainer)
+            } else if showLibrary {
                 if let libraryContainer {
                     PersonalLibraryView().modelContainer(libraryContainer)
                 } else {
@@ -164,7 +173,7 @@ struct ContentView: View {
             }
         }
         .onChange(of: selectedID) { _, id in
-            if let id { showLibrary = false; manager.recordOpened(id) }
+            if let id { showLibrary = false; showDiscovery = false; manager.recordOpened(id) }
         }
         .onChange(of: manager.platforms) { _, platforms in
             if let id = selectedID, !platforms.contains(where: { $0.id == id }) { selectedID = nil }
@@ -173,8 +182,9 @@ struct ContentView: View {
             PlatformPalette(manager: manager, onOpen: open)
         }
         .onReceive(NotificationCenter.default.publisher(for: .showPlatformPalette)) { _ in showPalette = true }
-        .onReceive(NotificationCenter.default.publisher(for: .showHome)) { _ in showLibrary = false; selectedID = nil }
-        .onReceive(NotificationCenter.default.publisher(for: .showLibrary)) { _ in selectedID = nil; showLibrary = true }
+        .onReceive(NotificationCenter.default.publisher(for: .showHome)) { _ in showLibrary = false; showDiscovery = false; selectedID = nil }
+        .onReceive(NotificationCenter.default.publisher(for: .showLibrary)) { _ in selectedID = nil; showDiscovery = false; showLibrary = true }
+        .onReceive(NotificationCenter.default.publisher(for: .showDiscovery)) { _ in selectedID = nil; showLibrary = false; showDiscovery = true }
         .sheet(isPresented: $showAdd) {
             AddPlatformView(manager: manager) { platform in
                 open(platform.id)

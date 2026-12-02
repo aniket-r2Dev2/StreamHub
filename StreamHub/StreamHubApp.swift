@@ -25,6 +25,10 @@ struct StreamHubApp: App {
                     NotificationCenter.default.post(name: .showPlatformPalette, object: nil)
                 }
                 .keyboardShortcut("k", modifiers: .command)
+                Button("Discover") {
+                    NotificationCenter.default.post(name: .showDiscovery, object: nil)
+                }
+                .keyboardShortcut("d", modifiers: .command)
                 Button("My Library") {
                     NotificationCenter.default.post(name: .showLibrary, object: nil)
                 }
@@ -47,4 +51,5 @@ extension Notification.Name {
     static let showPlatformPalette = Notification.Name("showPlatformPalette")
     static let showHome = Notification.Name("showHome")
     static let showLibrary = Notification.Name("showLibrary")
+    static let showDiscovery = Notification.Name("showDiscovery")
 }

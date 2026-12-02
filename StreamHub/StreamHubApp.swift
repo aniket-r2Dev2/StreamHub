@@ -1,11 +1,16 @@
 import SwiftUI
 import AppKit
+import SwiftData
 
 @main
 struct StreamHubApp: App {
+    // Never delete a database or silently substitute an ephemeral store on failure.
+    // The offline UI test process uses a separate in-memory library.
+    private let libraryContainer = try? LibraryPersistence.makeContainer(
+        inMemory: ProcessInfo.processInfo.arguments.contains("--offline-ui-tests"))
     var body: some Scene {
         Window("StreamHub", id: "main") {
-            ContentView()
+            ContentView(libraryContainer: libraryContainer)
         }
         .defaultSize(width: 1200, height: 800)
         .commands {
@@ -20,6 +25,10 @@ struct StreamHubApp: App {
                     NotificationCenter.default.post(name: .showPlatformPalette, object: nil)
                 }
                 .keyboardShortcut("k", modifiers: .command)
+                Button("My Library") {
+                    NotificationCenter.default.post(name: .showLibrary, object: nil)
+                }
+                .keyboardShortcut("l", modifiers: .command)
                 Button("Home") {
                     NotificationCenter.default.post(name: .showHome, object: nil)
                 }
@@ -37,4 +46,5 @@ extension Notification.Name {
     static let showAddPlatform = Notification.Name("showAddPlatform")
     static let showPlatformPalette = Notification.Name("showPlatformPalette")
     static let showHome = Notification.Name("showHome")
+    static let showLibrary = Notification.Name("showLibrary")
 }

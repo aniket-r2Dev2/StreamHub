@@ -75,4 +75,40 @@ final class StreamHubUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [removed], timeout: 5), .completed)
         XCTAssertFalse(recent.exists)
     }
+    @MainActor
+    func testPersonalLibraryAddAndMarkWatched() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--offline-ui-tests"]
+        app.launch()
+        let library = app.buttons["sidebar-library"]
+        XCTAssertTrue(library.waitForExistence(timeout: 10))
+        library.click()
+        let addTitle = app.buttons["library-add"]
+        XCTAssertTrue(addTitle.waitForExistence(timeout: 5))
+        addTitle.click()
+        let title = app.textFields["library-title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.click()
+        title.typeText("CI Movie")
+        let save = app.buttons["library-save"]
+        XCTAssertTrue(save.isEnabled)
+        save.click()
+        XCTAssertTrue(app.staticTexts["CI Movie"].waitForExistence(timeout: 5))
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "StreamHub-personal-library"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        let watched = app.buttons["library-toggle-watched"]
+        XCTAssertTrue(watched.waitForExistence(timeout: 5))
+        watched.click()
+        let removed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.staticTexts["CI Movie"])
+        XCTAssertEqual(XCTWaiter.wait(for: [removed], timeout: 5), .completed)
+        let watchedTab = app.buttons["Watched"].firstMatch
+        XCTAssertTrue(watchedTab.waitForExistence(timeout: 5))
+        watchedTab.click()
+        XCTAssertTrue(app.staticTexts["CI Movie"].waitForExistence(timeout: 5))
+        app.buttons["library-toggle-watched"].click()
+        let disappeared = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.staticTexts["CI Movie"])
+        XCTAssertEqual(XCTWaiter.wait(for: [disappeared], timeout: 5), .completed)
+    }
 }

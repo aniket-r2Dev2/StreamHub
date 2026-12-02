@@ -1,7 +1,10 @@
 import SwiftUI
 import AppKit
+import SwiftData
 
 struct ContentView: View {
+    let libraryContainer: ModelContainer?
+    @State private var showLibrary = false
     @StateObject private var manager = PlatformManager()
     @State private var selectedID: UUID?
     @AppStorage("streamHubAppearance") private var appearance: Appearance = .system
@@ -17,6 +20,7 @@ struct ContentView: View {
     }
 
     private func open(_ id: UUID) {
+        showLibrary = false
         selectedID = id
         manager.recordOpened(id)
     }
@@ -25,11 +29,16 @@ struct ContentView: View {
         NavigationSplitView(columnVisibility: $visibility) {
             List(selection: $selectedID) {
                 Section {
-                    Button { selectedID = nil } label: {
+                    Button { showLibrary = false; selectedID = nil } label: {
                         Label("Home", systemImage: "house")
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("sidebar-home")
+                    Button { selectedID = nil; showLibrary = true } label: {
+                        Label("My Library", systemImage: "bookmark")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("sidebar-library")
                     Button { showPalette = true } label: { Label("Search", systemImage: "magnifyingglass") }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("sidebar-search")
@@ -113,7 +122,14 @@ struct ContentView: View {
                 .padding(12)
             }
         } detail: {
-            if let platform = selected {
+            if showLibrary {
+                if let libraryContainer {
+                    PersonalLibraryView().modelContainer(libraryContainer)
+                } else {
+                    ContentUnavailableView("Library unavailable", systemImage: "externaldrive.badge.exclamationmark",
+                                           description: Text("The local library database could not be opened. Your data has not been erased. Restart StreamHub or report the issue."))
+                }
+            } else if let platform = selected {
                 if let url = PlatformURL.validated(platform.url) {
                     if !platform.isCustom, manager.entry(for: platform.id)?.playbackMode == "browser" {
                         VStack(spacing: 14) {
@@ -148,7 +164,7 @@ struct ContentView: View {
             }
         }
         .onChange(of: selectedID) { _, id in
-            if let id { manager.recordOpened(id) }
+            if let id { showLibrary = false; manager.recordOpened(id) }
         }
         .onChange(of: manager.platforms) { _, platforms in
             if let id = selectedID, !platforms.contains(where: { $0.id == id }) { selectedID = nil }
@@ -157,7 +173,8 @@ struct ContentView: View {
             PlatformPalette(manager: manager, onOpen: open)
         }
         .onReceive(NotificationCenter.default.publisher(for: .showPlatformPalette)) { _ in showPalette = true }
-        .onReceive(NotificationCenter.default.publisher(for: .showHome)) { _ in selectedID = nil }
+        .onReceive(NotificationCenter.default.publisher(for: .showHome)) { _ in showLibrary = false; selectedID = nil }
+        .onReceive(NotificationCenter.default.publisher(for: .showLibrary)) { _ in selectedID = nil; showLibrary = true }
         .sheet(isPresented: $showAdd) {
             AddPlatformView(manager: manager) { platform in
                 open(platform.id)

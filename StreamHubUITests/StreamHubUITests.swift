@@ -117,7 +117,7 @@ final class StreamHubUITests: XCTestCase {
         let historyTab = app.buttons["library-tab-history"]
         XCTAssertTrue(historyTab.waitForExistence(timeout: 5))
         historyTab.click()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Marked watched")).firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Marked unwatched")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Marked watched")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Marked unwatched")).firstMatch.waitForExistence(timeout: 5))
     }
 }

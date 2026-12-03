@@ -146,12 +146,25 @@ final class StreamHubUITests: XCTestCase {
         app.buttons["discovery-search"].click()
         let save = app.buttons["discovery-save-990001"]
         XCTAssertTrue(save.waitForExistence(timeout: 8), app.debugDescription)
+        // Exercise the actual preference editor and ranking before saving.
+        app.buttons["discovery-preferences"].click()
+        let drama = app.checkBoxes["preference-genre-Drama"]
+        XCTAssertTrue(drama.waitForExistence(timeout: 5), app.debugDescription)
+        if (drama.value as? Int) != 1 && (drama.value as? String) != "1" { drama.click() }
+        app.buttons["preference-save"].click()
+        let toggle = app.checkBoxes["discovery-recommendations"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), app.debugDescription)
+        toggle.click()
+        let reason = app.staticTexts["recommendation-reasons-990001"]
+        XCTAssertTrue(reason.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue((reason.value as? String ?? reason.label).contains("Genre: Drama"))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "StreamHub-discovery"
         screenshot.lifetime = .keepAlways
         add(screenshot)
         save.click()
-        XCTAssertFalse(save.isEnabled)
+        let excluded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: save)
+        XCTAssertEqual(XCTWaiter.wait(for: [excluded], timeout: 5), .completed)
         app.buttons["sidebar-library"].click()
         XCTAssertTrue(app.staticTexts["CI Discovery Show"].waitForExistence(timeout: 5), app.debugDescription)
     }

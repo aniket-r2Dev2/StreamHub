@@ -27,7 +27,11 @@ Open **Discover** (Cmd+D) to search TV shows, browse country-specific schedules 
 
 TV metadata is provided by [TVmaze](https://www.tvmaze.com/) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The app's original code remains MIT; TVmaze-derived metadata is subject to its separate licence, including attribution and share-alike for adapted data. Saved discovery titles retain their TVmaze source links (including in backups); preserve attribution and licence when redistributing TVmaze-derived data. No external artwork or summaries are bundled. See [TVmaze API documentation](https://www.tvmaze.com/api).
 
-Listed network/web-channel information and schedules are not verified streaming availability, prices, free-to-watch offers or trending rankings. General movie discovery, optional TMDB, richer regional availability and recommendations remain future work. Saving a show links to its metadata page, not a playback URL.
+Listed network/web-channel information and schedules are not verified streaming availability, prices, free-to-watch offers or trending rankings. General movie discovery, optional TMDB and richer regional availability remain future work. Saving a show links to its metadata page, not a playback URL.
+
+### Local recommendations
+
+Choose explicit genre and language preferences in Discover, then enable Recommended for me. Current search/schedule results are ranked by matching genres (3 points each) and language (2 points); ties retain source order. Saved titles are excluded, reasons are displayed, and no matches are invented when preferences are empty. Preferences stay in local app settings and can be reset. This is not global trending or a comprehensive recommendation catalogue.
 
 ## Personal library
 

@@ -1,6 +1,6 @@
-# Contributing to StreamHub
+# Contributing to Watchvane
 
-Thank you for your interest in contributing to StreamHub! This document outlines the guidelines and process for contributing to this project.
+Thank you for your interest in contributing to Watchvane! This document outlines the guidelines and process for contributing to this project.
 
 ## Code Ownership
 
@@ -91,4 +91,4 @@ This licensing model ensures that:
 - The community can benefit from improvements and bug fixes
 - Commercial use is permitted while maintaining open-source principles
 
-By contributing to StreamHub, you agree to abide by these guidelines and help maintain a positive, collaborative environment for all contributors.
+By contributing to Watchvane, you agree to abide by these guidelines and help maintain a positive, collaborative environment for all contributors.

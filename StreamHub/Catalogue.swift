@@ -21,7 +21,7 @@ struct Catalogue: Codable, Equatable {
     }
 
     static let maximumBytes = 128 * 1024
-    static let endpoint = URL(string: "https://raw.githubusercontent.com/aniket-r2Dev2/StreamHub/main/StreamHub/platforms.json")!
+    static let endpoint = URL(string: "https://raw.githubusercontent.com/aniket-r2Dev2/watchvane/main/StreamHub/platforms.json")!
     static let allowedCategories: Set<String> = ["Movies & TV", "Sports", "Live", "Anime", "Documentaries"]
     static let allowedPricing: Set<String> = ["free", "mixed", "subscription"]
     static let allowedPlayback: Set<String> = ["embedded", "browser"]

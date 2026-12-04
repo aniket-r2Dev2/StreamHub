@@ -133,7 +133,7 @@ enum DiscoveryClient {
         config.httpCookieStorage = nil
         config.urlCredentialStorage = nil
         config.urlCache = nil
-        config.httpAdditionalHeaders = ["User-Agent": "StreamHub (https://github.com/aniket-r2Dev2/StreamHub)", "Accept": "application/json"]
+        config.httpAdditionalHeaders = ["User-Agent": WatchvaneBrand.userAgent, "Accept": "application/json"]
         let session = URLSession(configuration: config, delegate: DiscoveryNoRedirect(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         let (bytes, response) = try await session.bytes(from: url)

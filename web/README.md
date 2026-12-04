@@ -4,7 +4,7 @@ This first increment provides a static provider directory with search, category 
 
 ## Development
 
-Use Node 22 and Python 3.12 or a compatible supported version.
+Use Node 22 and Python 3.12 or a compatible supported version. CI pins Ubuntu 24.04 for the selected Playwright browser build, and exact Node/Python patch releases.
 
 ```sh
 node --test web/tests/*.test.mjs

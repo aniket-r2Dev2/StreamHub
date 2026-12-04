@@ -120,7 +120,8 @@ async function init() {
   for (const region of regions) els.region.append(option(region, displayText(names.of(region) ?? region)));
   loaded = true;
   render();
-  window.addEventListener("pagehide", () => db?.close(), { once: true });
+  // Keep the connection valid when a page is restored from the back/forward cache.
+  // Browser teardown releases it; a version change closes it in openFavorites.
 }
 init().catch(() => {
   notice("catalogue-error", "Watchvane could not start. Reload to try again.");

@@ -18,7 +18,12 @@ for (const name of ["tokens.css", "mark.svg"]) await copyFile(path.join(root, "d
 await copyFile(cataloguePath, path.join(out, "catalogue.json"));
 let total = 0;
 for (const name of await readdir(out)) {
-  if (/\.(html|css|mjs)$/.test(name)) total += gzipSync(await readFile(path.join(out, name))).length;
+  if (!/\.(html|css|mjs|svg|json)$/.test(name)) continue;
+  const bytes = await readFile(path.join(out, name));
+  if (/\u2014|&m[d]ash;|&#0*8212;|&#x0*2014;/i.test(bytes.toString("utf8"))) {
+    throw new Error("Forbidden punctuation in " + name);
+  }
+  if (/\.(html|css|mjs)$/.test(name)) total += gzipSync(bytes).length;
 }
 if (total > 150 * 1024) throw new Error("Compressed shell exceeds 150 KiB");
 console.log("Static build: " + entries.length + " platforms; " + total + " compressed shell bytes");

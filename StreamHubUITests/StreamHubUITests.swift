@@ -168,4 +168,28 @@ final class StreamHubUITests: XCTestCase {
         app.buttons["sidebar-library"].click()
         XCTAssertTrue(app.staticTexts["CI Discovery Show"].waitForExistence(timeout: 5), app.debugDescription)
     }
+    @MainActor
+    func testMovieDiscoverySearchAndSave() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--offline-ui-tests"]
+        app.launch()
+        let movies = app.buttons["sidebar-movies"]
+        XCTAssertTrue(movies.waitForExistence(timeout: 10))
+        movies.click()
+        let query = app.textFields["movie-query"]
+        XCTAssertTrue(query.waitForExistence(timeout: 5))
+        query.click()
+        query.typeText("CI Movie")
+        app.buttons["movie-search"].click()
+        let save = app.buttons["movie-save-Q999999999"]
+        XCTAssertTrue(save.waitForExistence(timeout: 8), app.debugDescription)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "StreamHub-movie-discovery"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        save.click()
+        XCTAssertFalse(save.isEnabled)
+        app.buttons["sidebar-library"].click()
+        XCTAssertTrue(app.staticTexts["CI Discovery Movie"].waitForExistence(timeout: 5), app.debugDescription)
+    }
 }

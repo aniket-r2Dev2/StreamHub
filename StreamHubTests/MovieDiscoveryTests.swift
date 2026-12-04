@@ -16,6 +16,11 @@ struct MovieDiscoveryTests {
         let parts = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
         #expect(parts.host == "www.wikidata.org")
         #expect(parts.queryItems?.first(where: { $0.name == "search" })?.value == "A & B?")
+        #expect(parts.queryItems?.contains { $0.name == "maxlag" } == false)
+        let background = try #require(MovieDiscovery.searchURL("Example", background: true))
+        #expect(URLComponents(url: background, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "maxlag" })?.value == "5")
+        let backgroundEntities = try #require(MovieDiscovery.entitiesURL(["Q123"], background: true))
+        #expect(URLComponents(url: backgroundEntities, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "maxlag" })?.value == "5")
         #expect(MovieDiscovery.searchURL(" ") == nil)
         #expect(MovieDiscovery.searchURL("Bad\nQuery") == nil)
         #expect(MovieDiscovery.entitiesURL(["Q123|Q456"]) == nil)
@@ -52,6 +57,42 @@ struct MovieDiscoveryTests {
         #expect(throws: (any Error).self) {
             try MovieDiscovery.candidates(Data("invalid".utf8))
         }
+    }
+
+    @Test func recognizesAPIErrorEnvelopes() throws {
+        let lag = Data(#"{"error":{"code":"maxlag","info":"Busy"},"servedby":"host"}"#.utf8)
+        #expect(throws: MovieDiscoveryError.serviceBusy(retryAfter: 5)) {
+            try MovieDiscovery.candidates(lag)
+        }
+        #expect(throws: MovieDiscoveryError.serviceBusy(retryAfter: 12)) {
+            try MovieDiscovery.checkAPIError(lag, retryAfter: "12")
+        }
+        #expect(throws: MovieDiscoveryError.serviceBusy(retryAfter: 5)) {
+            try MovieDiscovery.checkAPIError(lag, retryAfter: "1")
+        }
+        let rate = Data(#"{"error":{"code":"ratelimited","info":"Slow down"}}"#.utf8)
+        #expect(throws: MovieDiscoveryError.rateLimited) {
+            try MovieDiscovery.candidates(rate)
+        }
+        let invalid = Data(#"{"error":{"code":"badvalue","info":"Invalid parameter"}}"#.utf8)
+        #expect(throws: MovieDiscoveryError.apiError("badvalue")) {
+            try MovieDiscovery.films(invalid, candidates: MovieDiscovery.candidates(Self.search))
+        }
+        let unsafe = Data(#"{"error":{"code":"<script>"}}"#.utf8)
+        #expect(throws: MovieDiscoveryError.apiError("unknown")) {
+            try MovieDiscovery.checkAPIError(unsafe)
+        }
+    }
+
+    @Test func apiErrorDoesNotBecomeEmptySearch() async throws {
+        var calls = 0
+        await #expect(throws: MovieDiscoveryError.apiError("badvalue")) {
+            try await MovieDiscovery.search("Example") { _ in
+                calls += 1
+                return Data(#"{"error":{"code":"badvalue"}}"#.utf8)
+            }
+        }
+        #expect(calls == 1)
     }
 
     @MainActor @Test func savesMovieOnceWithMetadataLink() throws {

@@ -51,9 +51,9 @@ def check(entry):
         with opener.open(req, timeout=12) as response:
             return entry["name"], f"HTTP {response.status}"
     except urllib.error.HTTPError as exc:
-        return entry["name"], f"HTTP {exc.code} — review (redirects / anti-bot / region may be expected)"
+        return entry["name"], f"HTTP {exc.code} - review (redirects / anti-bot / region may be expected)"
     except Exception as exc:
-        return entry["name"], f"Unavailable — review ({type(exc).__name__})"
+        return entry["name"], f"Unavailable - review ({type(exc).__name__})"
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()

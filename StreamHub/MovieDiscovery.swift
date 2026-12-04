@@ -8,14 +8,18 @@ struct MovieResult: Identifiable, Equatable {
     var sourceURL: URL { URL(string: "https://www.wikidata.org/wiki/\(id)")! }
 }
 
-enum MovieDiscoveryError: LocalizedError {
+enum MovieDiscoveryError: LocalizedError, Equatable {
     case invalidQuery, response, rateLimited, tooLarge
+    case serviceBusy(retryAfter: Int)
+    case apiError(String)
     var errorDescription: String? {
         switch self {
         case .invalidQuery: return "Enter a movie title between 2 and 100 characters."
         case .response: return "Wikidata could not return movie results. Please try again."
         case .rateLimited: return "Wikidata is limiting requests. Please try again later."
         case .tooLarge: return "The response exceeds the supported size."
+        case .serviceBusy: return "Wikidata is temporarily busy. Please try again later."
+        case .apiError(let code): return "Wikidata returned an API error (\(code)). Please try again later."
         }
     }
 }
@@ -31,26 +35,27 @@ enum MovieDiscovery {
               !q.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else { return nil }
         return q
     }
-    private static func endpoint(_ items: [URLQueryItem]) -> URL? {
+    private static func endpoint(_ items: [URLQueryItem], background: Bool) -> URL? {
         var c = URLComponents()
         c.scheme = "https"
         c.host = "www.wikidata.org"
         c.path = "/w/api.php"
-        c.queryItems = items + [URLQueryItem(name: "format", value: "json"),
-                                URLQueryItem(name: "maxlag", value: "5")]
+        c.queryItems = items + [URLQueryItem(name: "format", value: "json")]
+        // User-initiated reads may omit maxlag; automated checks must respect it.
+        if background { c.queryItems?.append(URLQueryItem(name: "maxlag", value: "5")) }
         return c.url
     }
-    static func searchURL(_ query: String) -> URL? {
+    static func searchURL(_ query: String, background: Bool = false) -> URL? {
         guard let q = cleanQuery(query) else { return nil }
         return endpoint([.init(name: "action", value: "wbsearchentities"),
                          .init(name: "search", value: q), .init(name: "language", value: "en"),
-                         .init(name: "type", value: "item"), .init(name: "limit", value: "15")])
+                         .init(name: "type", value: "item"), .init(name: "limit", value: "15")], background: background)
     }
-    static func entitiesURL(_ ids: [String]) -> URL? {
+    static func entitiesURL(_ ids: [String], background: Bool = false) -> URL? {
         guard (1...15).contains(ids.count), ids.allSatisfy(validID) else { return nil }
         return endpoint([.init(name: "action", value: "wbgetentities"),
                          .init(name: "ids", value: ids.joined(separator: "|")),
-                         .init(name: "props", value: "claims")])
+                         .init(name: "props", value: "claims")], background: background)
     }
 
     struct Candidate: Decodable {
@@ -58,6 +63,28 @@ enum MovieDiscovery {
         let label: String?
         let description: String?
     }
+    private struct ErrorEnvelope: Decodable {
+        struct APIError: Decodable { let code: String }
+        let error: APIError?
+    }
+
+    // Action API errors can arrive with HTTP 200. Do not mistake them for empty results.
+    static func checkAPIError(_ data: Data, retryAfter: String? = nil) throws {
+        guard let error = (try? JSONDecoder().decode(ErrorEnvelope.self, from: data))?.error else { return }
+        switch error.code {
+        case "maxlag", "readonly":
+            // Respect the server's minimum delay. A long delay means no automatic retry.
+            let seconds = retryAfter.flatMap(Int.init) ?? 5
+            throw MovieDiscoveryError.serviceBusy(retryAfter: max(5, seconds))
+        case "ratelimited":
+            throw MovieDiscoveryError.rateLimited
+        default:
+            let code = error.code.range(of: "^[a-zA-Z0-9_-]{1,80}$", options: .regularExpression) != nil
+                ? error.code : "unknown"
+            throw MovieDiscoveryError.apiError(code)
+        }
+    }
+
     private struct SearchResponse: Decodable { let search: [Candidate] }
     private struct EntityResponse: Decodable { let entities: [String: Entity] }
     private struct Entity: Decodable { let claims: [String: [Claim]]? }
@@ -79,6 +106,7 @@ enum MovieDiscovery {
 
     static func candidates(_ data: Data) throws -> [Candidate] {
         guard data.count <= maxBytes else { throw MovieDiscoveryError.tooLarge }
+        try checkAPIError(data)
         let response = try JSONDecoder().decode(SearchResponse.self, from: data)
         var seen = Set<String>()
         return Array(response.search.filter {
@@ -91,6 +119,7 @@ enum MovieDiscovery {
 
     static func films(_ data: Data, candidates: [Candidate]) throws -> [MovieResult] {
         guard data.count <= maxBytes else { throw MovieDiscoveryError.tooLarge }
+        try checkAPIError(data)
         let response = try JSONDecoder().decode(EntityResponse.self, from: data)
         return candidates.compactMap { candidate in
             guard validID(candidate.id), let title = candidate.label,
@@ -102,17 +131,27 @@ enum MovieDiscovery {
         }
     }
 
-    static func search(_ query: String,
+    static func search(_ query: String, background: Bool = false,
                        transport: (URL) async throws -> Data = download) async throws -> [MovieResult] {
-        guard let url = searchURL(query) else { throw MovieDiscoveryError.invalidQuery }
+        guard let url = searchURL(query, background: background) else { throw MovieDiscoveryError.invalidQuery }
         let rows = try candidates(await transport(url))
         try Task.checkCancellation()
         guard !rows.isEmpty else { return [] }
-        guard let entities = entitiesURL(rows.map(\.id)) else { throw MovieDiscoveryError.response }
+        guard let entities = entitiesURL(rows.map(\.id), background: background) else { throw MovieDiscoveryError.response }
         return try films(await transport(entities), candidates: rows)
     }
 
     static func download(_ url: URL) async throws -> Data {
+        do { return try await downloadOnce(url) }
+        catch MovieDiscoveryError.serviceBusy(let delay) {
+            let background = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains { $0.name == "maxlag" } == true
+            guard background, delay <= 30 else { throw MovieDiscoveryError.serviceBusy(retryAfter: delay) }
+            try await Task.sleep(for: .seconds(delay))
+            return try await downloadOnce(url)
+        }
+    }
+
+    private static func downloadOnce(_ url: URL) async throws -> Data {
         guard url.scheme == "https", url.host == "www.wikidata.org", url.path == "/w/api.php",
               url.user == nil, url.password == nil, url.port == nil else { throw MovieDiscoveryError.response }
         let config = URLSessionConfiguration.ephemeral
@@ -135,6 +174,7 @@ enum MovieDiscovery {
             guard data.count < maxBytes else { throw MovieDiscoveryError.tooLarge }
             data.append(byte)
         }
+        try checkAPIError(data, retryAfter: http.value(forHTTPHeaderField: "Retry-After"))
         return data
     }
 

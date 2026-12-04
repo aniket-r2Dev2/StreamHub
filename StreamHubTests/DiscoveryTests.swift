@@ -15,6 +15,9 @@ struct DiscoveryTests {
         #expect(parts.queryItems?.first?.value == "A & B?")
         #expect(DiscoveryRequest.search(" ").url == nil)
         #expect(DiscoveryRequest.schedule(country: "IN&bad", date: "2026-12-02").url == nil)
+        #expect(DiscoveryRequest.schedule(country: "IN", date: "2026-02-30").url == nil)
+        #expect(DiscoveryRequest.globalWeb(date: "2026-02-29").url == nil)
+        #expect(DiscoveryRequest.globalWeb(date: "2028-02-29").url != nil)
         let global = try #require(DiscoveryRequest.globalWeb(date: "2026-12-02").url)
         #expect(URLComponents(url: global, resolvingAgainstBaseURL: false)?.queryItems?.first?.value == "")
     }

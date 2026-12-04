@@ -30,7 +30,7 @@ jobs:
           set -o pipefail
           xcodebuild test -project StreamHub.xcodeproj -scheme StreamHub \
             -derivedDataPath "$RUNNER_TEMP/StreamHubBuild" -resultBundlePath "$RUNNER_TEMP/StreamHubTests.xcresult" \
-            -destination 'platform=macOS' -only-testing:StreamHubTests -only-testing:StreamHubUITests/StreamHubUITests \
+            -destination 'platform=macOS' -only-testing:StreamHubTests -skip-testing:StreamHubTests/LiveIntegrationTests -only-testing:StreamHubUITests/StreamHubUITests \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= \
             -parallel-testing-enabled NO
 

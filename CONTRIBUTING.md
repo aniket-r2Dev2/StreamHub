@@ -1,6 +1,6 @@
-# Contributing to StreamHub
+# Contributing to Watchvane
 
-Thank you for your interest in contributing to StreamHub! This document outlines the guidelines and process for contributing to this project.
+Thank you for your interest in contributing to Watchvane! This document outlines the guidelines and process for contributing to this project.
 
 ## Code Ownership
 
@@ -91,7 +91,7 @@ This licensing model ensures that:
 - The community can benefit from improvements and bug fixes
 - Commercial use is permitted while maintaining open-source principles
 
-By contributing to StreamHub, you agree to abide by these guidelines and help maintain a positive, collaborative environment for all contributors.
+By contributing to Watchvane, you agree to abide by these guidelines and help maintain a positive, collaborative environment for all contributors.
 ## Copy style
 
 Do not use em dashes (U+2014) in app UI, accessibility labels, documentation, issue or PR copy, or commit messages. Prefer ordinary punctuation or a spaced hyphen. Use `uiDisplay` for externally supplied titles, descriptions, labels and errors shown by native views. Preserve source strings in data storage, queries, URLs, editable input and backups. The app does not rewrite third-party websites or system UI. Run `python3 scripts/check_ui_copy.py` before submitting changes. The code-point escape is reserved for the display normalizer and regression fixtures.

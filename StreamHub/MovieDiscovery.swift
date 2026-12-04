@@ -142,13 +142,34 @@ enum MovieDiscovery {
     }
 
     static func download(_ url: URL) async throws -> Data {
-        do { return try await downloadOnce(url) }
-        catch MovieDiscoveryError.serviceBusy(let delay) {
-            let background = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains { $0.name == "maxlag" } == true
-            guard background, delay <= 30 else { throw MovieDiscoveryError.serviceBusy(retryAfter: delay) }
-            try await Task.sleep(for: .seconds(delay))
-            return try await downloadOnce(url)
+        let background = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains { $0.name == "maxlag" } == true
+        return try await retryBusy(background: background, operation: { try await downloadOnce(url) },
+                                   sleep: { seconds in try await Task.sleep(for: .seconds(seconds)) })
+    }
+
+    // Automated reads retain maxlag=5. At most three retries, with growing
+    // delays, honoring Retry-After and a total sleep budget of 120 seconds.
+    // Never retry rate limiting, unrelated errors or interactive requests.
+    static func retryBusy(background: Bool, operation: () async throws -> Data,
+                          sleep: (Int) async throws -> Void) async throws -> Data {
+        let backoff = [10, 30, 60]
+        var waited = 0
+        for attempt in 0...backoff.count {
+            try Task.checkCancellation()
+            do { return try await operation() }
+            catch MovieDiscoveryError.serviceBusy(let delay) {
+                guard background, attempt < backoff.count else {
+                    throw MovieDiscoveryError.serviceBusy(retryAfter: delay)
+                }
+                let wait = max(delay, backoff[attempt])
+                guard wait <= 120 - waited else {
+                    throw MovieDiscoveryError.serviceBusy(retryAfter: delay)
+                }
+                waited += wait
+                try await sleep(wait)
+            }
         }
+        throw MovieDiscoveryError.response
     }
 
     private static func downloadOnce(_ url: URL) async throws -> Data {
@@ -161,7 +182,7 @@ enum MovieDiscovery {
         config.httpCookieStorage = nil
         config.urlCredentialStorage = nil
         config.urlCache = nil
-        config.httpAdditionalHeaders = ["User-Agent": "StreamHub (https://github.com/aniket-r2Dev2/StreamHub)", "Accept": "application/json"]
+        config.httpAdditionalHeaders = ["User-Agent": WatchvaneBrand.userAgent, "Accept": "application/json"]
         let session = URLSession(configuration: config, delegate: MovieNoRedirect(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         let (bytes, response) = try await session.bytes(from: url)

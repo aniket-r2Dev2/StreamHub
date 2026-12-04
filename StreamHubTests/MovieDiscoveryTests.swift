@@ -95,6 +95,49 @@ struct MovieDiscoveryTests {
         #expect(calls == 1)
     }
 
+    @Test func backgroundBusyBackoffHonorsServerAndRecovers() async throws {
+        var calls = 0
+        var waits: [Int] = []
+        let result = try await MovieDiscovery.retryBusy(background: true, operation: {
+            calls += 1
+            if calls == 1 { throw MovieDiscoveryError.serviceBusy(retryAfter: 15) }
+            if calls == 2 { throw MovieDiscoveryError.serviceBusy(retryAfter: 5) }
+            return Self.search
+        }, sleep: { waits.append($0) })
+        #expect(result == Self.search)
+        #expect(calls == 3)
+        #expect(waits == [15, 30])
+    }
+
+    @Test func backgroundBusyRetryIsBounded() async {
+        var calls = 0
+        var waits: [Int] = []
+        await #expect(throws: MovieDiscoveryError.serviceBusy(retryAfter: 5)) {
+            try await MovieDiscovery.retryBusy(background: true, operation: {
+                calls += 1
+                throw MovieDiscoveryError.serviceBusy(retryAfter: 5)
+            }, sleep: { waits.append($0) })
+        }
+        #expect(calls == 4)
+        #expect(waits == [10, 30, 60])
+    }
+
+    @Test func doesNotRetryInteractiveOrRateLimitedOrExcessiveDelay() async {
+        for (background, error) in [(false, MovieDiscoveryError.serviceBusy(retryAfter: 5)),
+                                     (true, .rateLimited), (true, .serviceBusy(retryAfter: 121))] {
+            var calls = 0
+            var waits: [Int] = []
+            await #expect(throws: error) {
+                try await MovieDiscovery.retryBusy(background: background, operation: {
+                    calls += 1
+                    throw error
+                }, sleep: { waits.append($0) })
+            }
+            #expect(calls == 1)
+            #expect(waits.isEmpty)
+        }
+    }
+
     @MainActor @Test func savesMovieOnceWithMetadataLink() throws {
         let container = try LibraryPersistence.makeContainer(inMemory: true)
         let movie = MovieResult(id: "Q123", title: "Example film", description: nil)

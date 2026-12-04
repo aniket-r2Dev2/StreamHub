@@ -145,7 +145,7 @@ struct ContentView: View {
                     PersonalLibraryView().modelContainer(libraryContainer)
                 } else {
                     ContentUnavailableView("Library unavailable", systemImage: "externaldrive.badge.exclamationmark",
-                                           description: Text("The local library database could not be opened. Your data has not been erased. Restart StreamHub or report the issue."))
+                                           description: Text("The local library database could not be opened. Your data has not been erased. Restart Watchvane or report the issue."))
                 }
             } else if let platform = selected {
                 if let url = PlatformURL.validated(platform.url) {
@@ -203,7 +203,7 @@ struct ContentView: View {
         .sheet(isPresented: $showImport) {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Import custom platforms").font(.headline)
-                Text("Paste JSON exported from StreamHub. Existing platforms are kept.").font(.caption)
+                Text("Paste JSON exported from Watchvane. Existing platforms are kept.").font(.caption)
                 TextEditor(text: $importText).frame(minHeight: 160).border(Color.secondary)
                 if importError { Text("Invalid platform JSON. No changes were made.").foregroundStyle(.red) }
                 HStack {

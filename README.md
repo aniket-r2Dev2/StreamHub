@@ -1,10 +1,12 @@
-# StreamHub
+# Watchvane
 
-A free, open-source, native macOS streaming companion. Access official streaming services in one place, with local preferences and no StreamHub account, tracking, ads or subscription.
+A free, open-source, native macOS streaming companion. Access official streaming services in one place, with local preferences and no Watchvane account, tracking, ads or subscription.
+
+Formerly StreamHub. The native project, build targets and bundle identifier retain their original technical names for compatibility. See [brand and migration notes](docs/brand/identity.md). The responsive web application at `watchvane.heyaniket.com` is planned, not deployed.
 
 ## Status
 
-v1.4 adds a private personal library on top of the native dashboard and offline-capable catalogue. See the [development roadmap](https://github.com/aniket-r2Dev2/StreamHub/issues/1). Embedded playback and sign-in vary by provider; StreamHub does not bypass DRM, subscriptions or regional restrictions. Use **Open in Browser** when a provider requires a supported browser.
+v1.4 adds a private personal library on top of the native dashboard and offline-capable catalogue. See the [development roadmap](https://github.com/aniket-r2Dev2/watchvane/issues/1). Embedded playback and sign-in vary by provider; Watchvane does not bypass DRM, subscriptions or regional restrictions. Use **Open in Browser** when a provider requires a supported browser.
 
 ## Features
 
@@ -35,7 +37,7 @@ Choose explicit genre and language preferences in Discover, then enable Recommen
 
 ### Keyless movie search
 
-Open **Movies** in the sidebar to find film titles using the public [Wikidata Action API](https://www.mediawiki.org/wiki/Wikibase/API). Structured data is [CC0](https://www.wikidata.org/wiki/Wikidata:Licensing). No account, API key, artwork or server is required. Results are limited to films directly classified as film (P31/Q11424) among the first 15 English-label/alias search matches; subclasses, other languages and some films may be missing. Results retain source order and link to Wikidata, not to streaming playback. Saving a result creates a local movie entry with its metadata link. Search terms, returned entity IDs and IP address go to Wikidata; the library is not uploaded. No persistent search-result cache. Interactive searches omit the optional replication-lag parameter; scheduled and CI requests use maxlag=5 and respect the server delay, with at most one bounded retry. API error envelopes are treated as errors rather than empty results. TMDB remains optional future work pending approved branding/terms verification; trending and verified regional/free streaming availability are not implemented.
+Open **Movies** in the sidebar to find film titles using the public [Wikidata Action API](https://www.mediawiki.org/wiki/Wikibase/API). Structured data is [CC0](https://www.wikidata.org/wiki/Wikidata:Licensing). No account, API key, artwork or server is required. Results are limited to films directly classified as film (P31/Q11424) among the first 15 English-label/alias search matches; subclasses, other languages and some films may be missing. Results retain source order and link to Wikidata, not to streaming playback. Saving a result creates a local movie entry with its metadata link. Search terms, returned entity IDs and IP address go to Wikidata; the library is not uploaded. No persistent search-result cache. Interactive searches omit the optional replication-lag parameter; scheduled and CI requests use maxlag=5 and respect the server delay, with at most three retries and a total wait budget of 120 seconds. API error envelopes are treated as errors rather than empty results. TMDB remains optional future work pending approved branding/terms verification; trending and verified regional/free streaming availability are not implemented.
 
 ## Personal library
 
@@ -58,8 +60,8 @@ The daily Catalogue health workflow reports HEAD responses without following red
 Requires macOS 15.5+ and Xcode 16.4+.
 
 ```sh
-git clone https://github.com/aniket-r2Dev2/StreamHub.git
-cd StreamHub
+git clone https://github.com/aniket-r2Dev2/watchvane.git
+cd watchvane
 open StreamHub.xcodeproj
 ```
 
@@ -91,8 +93,8 @@ The separate **Live integration checks** workflow exercises the actual Swift HTT
 
 ## Privacy and limitations
 
-StreamHub stores custom platforms and WebKit website data on your Mac. Providers may collect data according to their own policies. Only HTTPS navigation is supported; older custom HTTP entries must be removed and added again with HTTPS. Some embedded login flows and DRM playback may not work; browser fallback is always available for valid platforms. Subscription costs are separate from StreamHub.
+Watchvane stores custom platforms and WebKit website data on your Mac. Providers may collect data according to their own policies. Only HTTPS navigation is supported; older custom HTTP entries must be removed and added again with HTTPS. Some embedded login flows and DRM playback may not work; browser fallback is always available for valid platforms. Subscription costs are separate from Watchvane.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Report bugs or propose improvements in [GitHub Issues](https://github.com/aniket-r2Dev2/StreamHub/issues). MIT licensed.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report bugs or propose improvements in [GitHub Issues](https://github.com/aniket-r2Dev2/watchvane/issues). MIT licensed.

@@ -86,7 +86,7 @@ struct PersonalLibraryView: View {
             .padding(4)
             .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
             if let message {
-                Text(message).font(.caption).foregroundStyle(.secondary)
+                Text(message.uiDisplay).font(.caption).foregroundStyle(.secondary)
             }
             if tab == .history {
                 history
@@ -103,18 +103,18 @@ struct PersonalLibraryView: View {
                                 Image(systemName: item.type.icon).font(.title2).foregroundStyle(Color.accentColor)
                                     .frame(width: 36)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(item.title).font(.headline)
+                                    Text(item.title.uiDisplay).font(.headline)
                                     Text(item.type.title + (item.watchedAt == nil ? "" : " · Watched"))
                                         .font(.caption).foregroundStyle(.secondary)
                                     if let link = item.link, let host = URL(string: link)?.host {
-                                        Text(host).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                        Text(host.uiDisplay).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                                     }
                                 }
                                 Spacer()
                                 if item.link != nil {
                                     Button { openLink(item) } label: { Image(systemName: "arrow.up.right.square") }
                                         .help("Open saved link in browser")
-                                        .accessibilityLabel("Open \(item.title) in browser")
+                                        .accessibilityLabel("Open \(item.title) in browser".uiDisplay)
                                 }
                                 if item.type != .bookmark {
                                     Button(item.watchedAt == nil ? "Mark watched" : "Mark unwatched") {
@@ -123,9 +123,9 @@ struct PersonalLibraryView: View {
                                     .accessibilityIdentifier("library-toggle-watched")
                                 }
                                 Button { editing = item } label: { Image(systemName: "pencil") }
-                                    .accessibilityLabel("Edit \(item.title)")
+                                    .accessibilityLabel("Edit \(item.title)".uiDisplay)
                                 Button(role: .destructive) { deleting = item } label: { Image(systemName: "trash") }
-                                    .accessibilityLabel("Delete \(item.title)")
+                                    .accessibilityLabel("Delete \(item.title)".uiDisplay)
                             }
                             .buttonStyle(.borderless)
                             .padding(.vertical, 6)
@@ -190,7 +190,7 @@ struct PersonalLibraryView: View {
         }
         .alert("Library error", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK", role: .cancel) { error = nil }
-        } message: { Text(error ?? "") }
+        } message: { Text((error ?? "").uiDisplay) }
     }
 
     private func statistic(_ title: String, count: Int, icon: String) -> some View {
@@ -219,7 +219,7 @@ struct PersonalLibraryView: View {
                                 Image(systemName: "clock").foregroundStyle(.secondary)
                                     .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(items.first { $0.id == event.itemID }?.title ?? "Saved title")
+                                    Text((items.first { $0.id == event.itemID }?.title ?? "Saved title").uiDisplay)
                                         .font(.headline)
                                     Text(event.label)
                                         .font(.callout)
@@ -295,7 +295,7 @@ private struct LibraryEditor: View {
             TextField(kind == .bookmark ? "HTTPS link (required)" : "HTTPS link (optional)", text: $link)
                 .accessibilityIdentifier("library-link")
             Text("Use official links. Avoid links containing private tokens.").font(.caption).foregroundStyle(.secondary)
-            if let error { Text(error).foregroundStyle(.red).font(.caption) }
+            if let error { Text(error.uiDisplay).foregroundStyle(.red).font(.caption) }
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)

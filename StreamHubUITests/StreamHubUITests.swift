@@ -183,6 +183,10 @@ final class StreamHubUITests: XCTestCase {
         app.buttons["movie-search"].click()
         let save = app.buttons["movie-save-Q999999999"]
         XCTAssertTrue(save.waitForExistence(timeout: 8), app.debugDescription)
+        let title = app.staticTexts["movie-title-Q999999999"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertEqual(title.value as? String ?? title.label, "CI Discovery - Movie")
+        XCTAssertTrue(app.staticTexts["Test - film"].waitForExistence(timeout: 5), app.debugDescription)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "StreamHub-movie-discovery"
         screenshot.lifetime = .keepAlways
@@ -190,6 +194,6 @@ final class StreamHubUITests: XCTestCase {
         save.click()
         XCTAssertFalse(save.isEnabled)
         app.buttons["sidebar-library"].click()
-        XCTAssertTrue(app.staticTexts["CI Discovery Movie"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["CI Discovery - Movie"].waitForExistence(timeout: 5), app.debugDescription)
     }
 }

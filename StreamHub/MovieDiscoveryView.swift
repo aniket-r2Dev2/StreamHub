@@ -35,7 +35,7 @@ struct MovieDiscoveryView: View {
                 Text("Fetched: \(fetchedAt.formatted(date: .abbreviated, time: .shortened))")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            if let message { Text(message).font(.callout).foregroundStyle(.secondary) }
+            if let message { Text(message.uiDisplay).font(.callout).foregroundStyle(.secondary) }
             if results.isEmpty {
                 ContentUnavailableView(loading ? "Searching" : submitted ? "No movie results" : "Search for a film",
                                        systemImage: "film",
@@ -48,9 +48,9 @@ struct MovieDiscoveryView: View {
                             HStack(alignment: .top, spacing: 12) {
                                 Image(systemName: "film").font(.title2).foregroundStyle(Color.accentColor)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(movie.title).font(.headline).accessibilityIdentifier("movie-title-\(movie.id)")
+                                    Text(movie.title.uiDisplay).font(.headline).accessibilityIdentifier("movie-title-\(movie.id)")
                                     if let description = movie.description {
-                                        Text(description).font(.caption).foregroundStyle(.secondary)
+                                        Text(description.uiDisplay).font(.caption).foregroundStyle(.secondary)
                                     }
                                 }
                                 Spacer()
@@ -94,7 +94,7 @@ struct MovieDiscoveryView: View {
             do {
                 let found: [MovieResult]
                 if ProcessInfo.processInfo.arguments.contains("--offline-ui-tests") {
-                    found = [MovieResult(id: "Q999999999", title: "CI Discovery Movie", description: "Test film")]
+                    found = [MovieResult(id: "Q999999999", title: "CI Discovery\u{2014}Movie", description: "Test\u{2014}film")]
                 } else {
                     found = try await MovieDiscovery.search(text)
                 }

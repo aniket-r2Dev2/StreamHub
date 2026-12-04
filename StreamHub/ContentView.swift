@@ -60,7 +60,7 @@ struct ContentView: View {
                 Section("Streaming platforms") {
                     ForEach(manager.visiblePlatforms) { platform in
                         HStack {
-                            Label(platform.name, systemImage: platform.icon)
+                            Label(platform.name.uiDisplay, systemImage: platform.icon)
                             Spacer()
                             if manager.favorites.contains(platform.id) {
                                 Image(systemName: "star.fill").foregroundStyle(.secondary)
@@ -89,7 +89,7 @@ struct ContentView: View {
                     Picker("Region", selection: $manager.region) {
                         Text("All regions").tag("All")
                         ForEach(manager.availableRegions, id: \.self) { code in
-                            Text(Locale.current.localizedString(forRegionCode: code) ?? code).tag(code)
+                            Text((Locale.current.localizedString(forRegionCode: code) ?? code).uiDisplay).tag(code)
                         }
                     }
                     .accessibilityIdentifier("region-picker")
@@ -152,7 +152,7 @@ struct ContentView: View {
                     if !platform.isCustom, manager.entry(for: platform.id)?.playbackMode == "browser" {
                         VStack(spacing: 14) {
                             Image(systemName: platform.icon).font(.largeTitle)
-                            Text(platform.name).font(.title)
+                            Text(platform.name.uiDisplay).font(.title)
                             Text("Use your supported browser for this service.").foregroundStyle(.secondary)
                             Button("Open in Browser") { NSWorkspace.shared.open(url) }
                                 .accessibilityIdentifier("browser-only-open")
@@ -264,8 +264,8 @@ private struct PlatformDetail: View {
                     .help("Reload")
                     .accessibilityLabel("Reload")
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(platform.name).font(.headline)
-                    Text(browser.url?.host ?? url.host ?? "")
+                    Text(platform.name.uiDisplay).font(.headline)
+                    Text((browser.url?.host ?? url.host ?? "").uiDisplay)
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         .textSelection(.enabled)
                 }
@@ -287,7 +287,7 @@ private struct PlatformDetail: View {
             if browser.isLoading { ProgressView().progressViewStyle(.linear).padding(.horizontal, 12) }
             if let error = browser.error {
                 HStack {
-                    Label(error, systemImage: "exclamationmark.triangle").font(.callout)
+                    Label(error.uiDisplay, systemImage: "exclamationmark.triangle").font(.callout)
                     Spacer()
                     Button("Retry") { send(.reload) }
                     Button("Open in Browser", action: openBrowser)

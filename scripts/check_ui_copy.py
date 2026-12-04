@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TEXT_SUFFIXES = {
     ".swift", ".strings", ".stringsdict", ".xcstrings", ".storyboard", ".xib",
     ".plist", ".entitlements", ".pbxproj", ".json", ".yaml", ".yml", ".md",
-    ".svg", ".html", ".css", ".js", ".py", ".txt",
+    ".svg", ".html", ".css", ".js", ".mjs", ".cjs", ".py", ".txt",
 }
 FORBIDDEN = re.compile(r"\u2014|&m[d]ash;|&#0*8212;|&#x0*2014;", re.IGNORECASE)
 paths = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")

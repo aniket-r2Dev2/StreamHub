@@ -21,6 +21,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate UI copy policy
         run: python3 scripts/check_ui_copy.py
+      - name: Validate brand assets and palette contrast
+        run: python3 scripts/check_brand_assets.py
       - name: Validate platform catalogue
         run: python3 scripts/check_catalogue.py
       - name: Xcode version
@@ -51,6 +53,8 @@ jobs:
           name: StreamHub-test-diagnostics
           path: ${{ runner.temp }}/streamhub-diagnostics
           retention-days: 7
+      - name: Validate compiled application icon
+        run: python3 scripts/check_brand_assets.py --app "$RUNNER_TEMP/StreamHubBuild/Build/Products/Debug/StreamHub.app"
       - name: Package development app
         run: |
           mkdir -p "$RUNNER_TEMP/streamhub-artifacts"

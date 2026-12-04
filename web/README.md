@@ -16,4 +16,6 @@ Open http://localhost:8000. The build copies the canonical native catalogue and 
 
 The hosted web workflow checks syntax, unit tests, shared catalogue, compressed shell budget, Chromium/Firefox/WebKit at five widths and both schemes, keyboard favorites, local persistence, filters, unavailable data/storage states and no third-party requests. Install the pinned browser test dependencies in a virtual environment and run `python3 web/tests/browser_smoke.py` after building to repeat those checks.
 
+Functional browser tests retain strict CSP and unfiltered console/page error checks. Screenshot capture uses a separate page because the WebKit automation tool inserts a temporary stylesheet; the known screenshot-only diagnostic is isolated there, with no CSP bypass or policy relaxation.
+
 Full library, import/export, discovery API integration, offline service worker, automated axe/Lighthouse audits, manual screen-reader verification, formal naming clearance, and production deployment remain separate roadmap milestones. Favorites can be lost if browser data is cleared. No implicit sync.

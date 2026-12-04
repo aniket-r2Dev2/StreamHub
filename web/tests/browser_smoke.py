@@ -45,8 +45,6 @@ try:
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (engine, scheme, width)
                     expect(page.get_by_role("searchbox")).to_be_visible()
                     assert page.get_by_role("button", name="Favorite Netflix").bounding_box()["height"] >= 44
-                    if width in (375, 1440):
-                        page.screenshot(path=str(ARTIFACTS / f"{engine}-{scheme}-{width}.png"), full_page=True)
                 page.get_by_role("searchbox").fill("Netflix")
                 expect(page.locator(".platform-card")).to_have_count(1)
                 favorite = page.get_by_role("button", name="Favorite Netflix")
@@ -77,6 +75,28 @@ try:
                 expect(page.get_by_role("heading", name="Your data, your device.")).to_be_visible()
                 assert not errors, errors
                 assert not outside, outside
+                # The functional page has strict CSP and unfiltered console/page error assertions.
+                # WebKit's screenshot implementation injects a temporary inline "body {}"
+                # stylesheet to synchronize animation state. Keep that tool operation
+                # separate from application validation without bypassing production CSP.
+                capture = context.new_page()
+                capture_errors, capture_console = [], []
+                capture.on("pageerror", lambda error: capture_errors.append(str(error)))
+                capture.on("console", lambda message: capture_console.append(message.text) if message.type == "error" else None)
+                capture.goto(origin + "/")
+                expect(capture.locator(".platform-card")).to_have_count(9)
+                assert not capture_errors and not capture_console, (capture_errors, capture_console)
+                for width in (375, 1440):
+                    capture.set_viewport_size({"width": width, "height": 900})
+                    assert capture.evaluate("document.documentElement.scrollWidth <= innerWidth"), (engine, scheme, width)
+                    capture.screenshot(path=str(ARTIFACTS / f"{engine}-{scheme}-{width}.png"), full_page=True, caret="initial")
+                # Allow only the known WebKit screenshot-tool message, only on the
+                # separate capture page. No application errors or requests are ignored.
+                known = "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy."
+                assert not capture_errors, capture_errors
+                assert all(engine == "webkit" and message == known for message in capture_console), capture_console
+                assert not outside, outside
+                capture.close()
                 context.close()
                 print(f"{engine} {scheme}: responsive, navigation, filtering, persistence, privacy passed")
             # Explicit catalogue and storage failures must not look like successful empty states.

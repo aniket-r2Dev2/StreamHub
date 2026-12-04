@@ -14,7 +14,7 @@ const sources = ["index.html", "app.css", "app.mjs", "catalogue.mjs", "storage.m
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 for (const name of sources) await copyFile(path.join(src, name), path.join(out, name));
-for (const name of ["tokens.css", "mark.svg"]) await copyFile(path.join(root, "docs", "brand", name), path.join(out, name));
+for (const name of ["tokens.css", "mark.svg", "favicon.svg"]) await copyFile(path.join(root, "docs", "brand", name), path.join(out, name));
 await copyFile(cataloguePath, path.join(out, "catalogue.json"));
 let total = 0;
 for (const name of await readdir(out)) {

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 80" role="img" aria-label="Watchvane">
+  <rect width="80" height="80" rx="20" fill="#22252A"/>
+  <path d="M19 23 L30 57 L40 37 L50 57 L61 23" stroke="#F4F3EF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M40 16 L47 27 L33 27 Z" fill="#B8C8B1"/>
+  <text x="96" y="53" font-family="system-ui, sans-serif" font-size="44" font-weight="650" letter-spacing="-1.8" fill="#22252A">watchvane</text>
+</svg>

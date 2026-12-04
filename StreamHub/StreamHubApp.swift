@@ -9,7 +9,7 @@ struct StreamHubApp: App {
     private let libraryContainer = try? LibraryPersistence.makeContainer(
         inMemory: ProcessInfo.processInfo.arguments.contains("--offline-ui-tests"))
     var body: some Scene {
-        Window("StreamHub", id: "main") {
+        Window(WatchvaneBrand.name, id: "main") {
             ContentView(libraryContainer: libraryContainer)
         }
         .defaultSize(width: 1200, height: 800)
@@ -39,8 +39,8 @@ struct StreamHubApp: App {
                 .keyboardShortcut("0", modifiers: .command)
             }
             CommandGroup(replacing: .help) {
-                Link("StreamHub Help", destination: URL(string: "https://github.com/aniket-r2Dev2/StreamHub")!)
-                Link("Report an Issue", destination: URL(string: "https://github.com/aniket-r2Dev2/StreamHub/issues")!)
+                Link("Watchvane Help", destination: WatchvaneBrand.repositoryURL)
+                Link("Report an Issue", destination: WatchvaneBrand.repositoryURL.appendingPathComponent("issues"))
             }
         }
     }

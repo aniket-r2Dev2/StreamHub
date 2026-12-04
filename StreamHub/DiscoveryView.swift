@@ -10,14 +10,25 @@ struct DiscoveryView: View {
     @State private var country = Locale.current.region?.identifier ?? "IN"
     @State private var date = Date()
     @State private var requestTask: Task<Void, Never>?
-    @State private var saved: Set<Int> = []
     @State private var message: String?
+    @AppStorage("discoveryPreferences") private var preferenceData: Data = Data()
+    @State private var showRecommendations = false
+    @State private var showPreferences = false
+    @State private var savedLinks: Set<String> = []
     private let countries = ["IN", "US", "GB", "CA", "AU", "DE", "FR", "JP", "KR"]
     private let offline = ProcessInfo.processInfo.arguments.contains("--offline-ui-tests")
 
     private var genres: [String] { Array(Set(store.results.flatMap { $0.show.genres })).sorted() }
     private var languages: [String] { Array(Set(store.results.compactMap { $0.show.language })).sorted() }
     private var filtered: [DiscoveryResult] { DiscoveryStore.filtered(store.results, genre: genre, language: language) }
+
+    private var preferences: DiscoveryPreferences {
+        (try? JSONDecoder().decode(DiscoveryPreferences.self, from: preferenceData)) ?? DiscoveryPreferences()
+    }
+
+    private var recommendations: [LocalRecommendation] {
+        DiscoveryRecommendations.rank(filtered, preferences: preferences, savedLinks: savedLinks)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -69,6 +80,18 @@ struct DiscoveryView: View {
                         .disabled(store.isLoading)
                 }
             }
+            HStack {
+                Button("Preferences") { showPreferences = true }
+                    .accessibilityIdentifier("discovery-preferences")
+                Toggle("Recommended for me", isOn: $showRecommendations)
+                    .toggleStyle(.checkbox)
+                    .accessibilityIdentifier("discovery-recommendations")
+                Spacer()
+                if showRecommendations {
+                    Text("Based on your preferences · current results only")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
             Text("Listed channels are metadata, not verified regional availability, prices or free-to-watch offers.")
                 .font(.caption).foregroundStyle(.secondary)
             if let timestamp = store.fetchedAt {
@@ -80,7 +103,26 @@ struct DiscoveryView: View {
                     .foregroundStyle(.secondary)
             }
             if let message { Text(message).font(.caption).foregroundStyle(.secondary) }
-            if filtered.isEmpty {
+            if showRecommendations {
+                if recommendations.isEmpty {
+                    ContentUnavailableView("No recommendations yet", systemImage: "sparkles",
+                                           description: Text("Choose preferences and search for shows or load a schedule. Already saved shows are excluded."))
+                        .frame(maxHeight: .infinity)
+                } else {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 10) {
+                            ForEach(recommendations) { recommendation in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    showRow(recommendation.result)
+                                    Text(recommendation.reasons.joined(separator: " · "))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                        .accessibilityIdentifier("recommendation-reasons-\(recommendation.id)")
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if filtered.isEmpty {
                 ContentUnavailableView(store.isLoading ? "Loading shows" : store.activeRequest == nil ? "Search or choose a schedule" : "No matching shows",
                                        systemImage: "sparkle.magnifyingglass",
                                        description: Text("Search by show name or browse a date. No movie catalogue or live availability guarantee."))
@@ -103,7 +145,16 @@ struct DiscoveryView: View {
             }.font(.caption).foregroundStyle(.secondary)
         }
         .padding(24)
-        .onAppear { if !countries.contains(country) { country = "IN" } }
+        .onAppear {
+            if !countries.contains(country) { country = "IN" }
+            reloadSavedLinks()
+        }
+        .sheet(isPresented: $showPreferences) {
+            DiscoveryPreferenceEditor(preferences: preferences,
+                                      availableGenres: genres, availableLanguages: languages) { updated in
+                if let data = try? JSONEncoder().encode(updated) { preferenceData = data }
+            }
+        }
         .onDisappear { requestTask?.cancel(); store.cancel() }
     }
 
@@ -129,8 +180,8 @@ struct DiscoveryView: View {
             }
             Spacer()
             Link("TVmaze details", destination: show.sourceURL)
-            Button(saved.contains(show.id) ? "Saved" : "Save to library") { save(show) }
-                .disabled(libraryContainer == nil || saved.contains(show.id))
+            Button(savedLinks.contains(show.sourceURL.absoluteString) ? "Saved" : "Save to library") { save(show) }
+                .disabled(libraryContainer == nil || savedLinks.contains(show.sourceURL.absoluteString))
                 .accessibilityIdentifier("discovery-save-\(show.id)")
         }
         .padding(12)
@@ -161,14 +212,81 @@ struct DiscoveryView: View {
         }
     }
 
+    private func reloadSavedLinks() {
+        guard let context = libraryContainer?.mainContext else { return }
+        do {
+            let items = try context.fetch(FetchDescriptor<LibraryItem>())
+            savedLinks = Set(items.compactMap(\.link))
+        } catch {
+            message = "Could not load saved titles."
+        }
+    }
+
     private func save(_ show: DiscoveryShow) {
         guard let context = libraryContainer?.mainContext else { return }
         do {
             let added = try DiscoveryLibrary.save(show, in: context)
-            saved.insert(show.id)
+            reloadSavedLinks()
             message = added ? "Saved to My Library with TVmaze source link." : "Already in My Library."
         } catch {
             message = error.localizedDescription
         }
+    }
+}
+
+private struct DiscoveryPreferenceEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @State var preferences: DiscoveryPreferences
+    let availableGenres: [String]
+    let availableLanguages: [String]
+    let onSave: (DiscoveryPreferences) -> Void
+
+    private var genreOptions: [String] {
+        Array(Set(["Drama", "Comedy", "Action", "Crime", "Science-Fiction", "Thriller", "Romance", "Fantasy", "Documentary"] + availableGenres).union(preferences.genres)).sorted()
+    }
+
+    private var languageOptions: [String] {
+        Array(Set(["English", "Hindi", "Tamil", "Telugu", "Kannada", "Malayalam", "Korean", "Japanese"] + availableLanguages).union(preferences.languages)).sorted()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Discovery preferences").font(.title2.bold())
+            Text("These choices stay on your Mac. They rank only the shows in your current results.").font(.caption)
+                .foregroundStyle(.secondary)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Genres").font(.headline)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), alignment: .leading)], alignment: .leading) {
+                        ForEach(genreOptions, id: \.self) { option in
+                            Toggle(option, isOn: Binding(
+                                get: { preferences.genres.contains(option) },
+                                set: { if $0 { preferences.genres.insert(option) } else { preferences.genres.remove(option) } }
+                            )).toggleStyle(.checkbox)
+                            .accessibilityIdentifier("preference-genre-\(option)")
+                        }
+                    }
+                    Text("Languages").font(.headline)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), alignment: .leading)], alignment: .leading) {
+                        ForEach(languageOptions, id: \.self) { option in
+                            Toggle(option, isOn: Binding(
+                                get: { preferences.languages.contains(option) },
+                                set: { if $0 { preferences.languages.insert(option) } else { preferences.languages.remove(option) } }
+                            )).toggleStyle(.checkbox)
+                            .accessibilityIdentifier("preference-language-\(option)")
+                        }
+                    }
+                }
+            }
+            HStack {
+                Button("Reset") { preferences = DiscoveryPreferences() }
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Save preferences") { onSave(preferences); dismiss() }
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("preference-save")
+            }
+        }
+        .padding(22).frame(width: 550, height: 400)
     }
 }

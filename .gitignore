@@ -4,3 +4,7 @@ build/
 xcuserdata/
 *.xcuserstate
 *.xcscmblueprint
+
+# Generated web artifacts
+web/dist/
+web/test-results/

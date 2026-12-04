@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Find and organize official streaming services with Watchvane. Private, local favorites.">
+  <title>Watchvane | Your entertainment</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./tokens.css">
+  <link rel="stylesheet" href="./app.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#home" aria-label="Watchvane home"><img src="./mark.svg" alt="" width="40" height="40"><span>watchvane</span></a>
+      <nav aria-label="Main navigation">
+        <a href="#home" data-route="home">Home</a>
+        <a href="#favorites" data-route="favorites">Favorites</a>
+        <a href="#privacy" data-route="privacy">Privacy</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <section id="directory" aria-labelledby="page-title">
+      <div class="intro">
+        <p class="eyebrow">FIND. SAVE. WATCH.</p>
+        <h1 id="page-title">Your entertainment.</h1>
+        <p id="page-description">Explore official streaming platforms and keep your favorites close.</p>
+      </div>
+      <div class="filters" role="search" aria-label="Filter platforms">
+        <label class="search-field">Search platforms<input id="search" type="search" placeholder="Name, website or category" maxlength="100" autocomplete="off"></label>
+        <label>Category<select id="category"><option value="">All categories</option></select></label>
+        <label>Region<select id="region"><option value="">All regions</option></select></label>
+      </div>
+      <p id="storage-status" class="notice" role="status" hidden></p>
+      <p id="catalogue-error" class="notice" role="alert" hidden></p>
+      <div class="section-heading"><h2 id="results-title">Platforms</h2><p id="count" role="status" aria-live="polite">Loading platforms</p></div>
+      <div id="platforms" class="platform-grid" aria-labelledby="results-title"></div>
+      <p id="empty" class="empty" hidden>No matching platforms. Try another search or filter.</p>
+      <p class="fine-print">Region and pricing are catalogue hints, not verified title availability or current prices. Provider subscriptions and restrictions may apply. Links open official websites in a new tab.</p>
+    </section>
+    <section id="privacy" aria-labelledby="privacy-title" hidden>
+      <p class="eyebrow">LOCAL FIRST</p>
+      <h1 id="privacy-title">Your data, your device.</h1>
+      <p>Watchvane does not require an account, collect analytics or upload your favorites. Favorites are stored in IndexedDB in this browser and may be removed by your browser or when you clear site data.</p>
+      <p>Opening a streaming website leaves Watchvane. The provider may collect data under its own privacy policy. The hosting provider processes ordinary website requests. No external discovery APIs are used in this first web increment.</p>
+      <p>Watchvane does not provide streaming content, bypass DRM or verify subscription eligibility. Cross-device sync and backup/restore are not included in this increment.</p>
+      <a href="#home">Return to platforms</a>
+    </section>
+    <noscript>Watchvane requires JavaScript for searching and saving favorites.</noscript>
+  </main>
+  <footer>Watchvane <span aria-hidden="true">·</span> A free, local-first entertainment companion.</footer>
+</body>
+</html>

@@ -1,0 +1,49 @@
+name: Web CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate shared catalogue
+        run: python3 scripts/check_catalogue.py
+      - name: Check JavaScript syntax and run unit tests
+        run: |
+          for file in web/src/*.mjs web/tests/*.mjs scripts/build_web.mjs; do node --check "$file"; done
+          node --test web/tests/*.test.mjs
+      - name: Build static site and validate compressed size
+        run: node scripts/build_web.mjs
+      - name: Install pinned browser test dependencies
+        run: |
+          python3 -m pip install -r web/tests/requirements.txt
+          python3 -m playwright install --with-deps chromium firefox webkit
+      - name: Browser regression checks
+        run: python3 web/tests/browser_smoke.py
+      - name: Upload tested static build and screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: Watchvane-web-development
+          path: |
+            web/dist
+            web/test-results
+          retention-days: 14

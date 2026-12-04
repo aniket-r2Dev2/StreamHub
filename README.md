@@ -2,7 +2,7 @@
 
 A free, open-source, native macOS streaming companion. Access official streaming services in one place, with local preferences and no Watchvane account, tracking, ads or subscription.
 
-Formerly StreamHub. The native project, build targets and bundle identifier retain their original technical names for compatibility. See [brand and migration notes](docs/brand/identity.md). The responsive web application at `watchvane.heyaniket.com` is planned, not deployed.
+Formerly StreamHub. The native project, build targets and bundle identifier retain their original technical names for compatibility. See [brand and migration notes](docs/brand/identity.md). A responsive [web foundation](web/README.md) provides official provider browsing and local favorites. Production at `watchvane.heyaniket.com` is not deployed.
 
 ## Status
 

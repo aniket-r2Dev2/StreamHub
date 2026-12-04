@@ -1,0 +1,48 @@
+name: Live integration checks
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'StreamHub/Discovery.swift'
+      - 'StreamHub/Catalogue.swift'
+      - 'StreamHubTests/LiveIntegrationTests.swift'
+      - '.github/workflows/live-integration.yml'
+  schedule:
+    - cron: '19 4 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  live-services:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise real public HTTPS clients
+        run: |
+          set -o pipefail
+          xcodebuild test -project StreamHub.xcodeproj -scheme StreamHub \
+            -derivedDataPath "$RUNNER_TEMP/LiveBuild" -resultBundlePath "$RUNNER_TEMP/LiveTests.xcresult" \
+            -destination 'platform=macOS' -only-testing:StreamHubTests/LiveIntegrationTests \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= \
+            -parallel-testing-enabled NO
+      - name: Export results
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/live-results"
+          if [ -d "$RUNNER_TEMP/LiveTests.xcresult" ]; then
+            ditto -c -k --keepParent "$RUNNER_TEMP/LiveTests.xcresult" "$RUNNER_TEMP/live-results/LiveTests.zip"
+          fi
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: StreamHub-live-integration
+          path: ${{ runner.temp }}/live-results
+          retention-days: 7

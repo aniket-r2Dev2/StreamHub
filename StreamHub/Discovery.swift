@@ -73,7 +73,15 @@ enum DiscoveryRequest: Hashable {
     }
 
     private static func validDate(_ date: String) -> Bool {
-        date.range(of: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", options: .regularExpression) != nil
+        guard date.range(of: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", options: .regularExpression) != nil else { return false }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd"
+        formatter.isLenient = false
+        guard let parsed = formatter.date(from: date) else { return false }
+        return formatter.string(from: parsed) == date
     }
 }
 
@@ -125,6 +133,7 @@ enum DiscoveryClient {
         config.httpCookieStorage = nil
         config.urlCredentialStorage = nil
         config.urlCache = nil
+        config.httpAdditionalHeaders = ["User-Agent": "StreamHub (https://github.com/aniket-r2Dev2/StreamHub)", "Accept": "application/json"]
         let session = URLSession(configuration: config, delegate: DiscoveryNoRedirect(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         let (bytes, response) = try await session.bytes(from: url)

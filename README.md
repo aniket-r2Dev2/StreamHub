@@ -65,10 +65,14 @@ Select the StreamHub scheme and My Mac, then press Cmd+R. Use local development 
 
 ```sh
 xcodebuild test -project StreamHub.xcodeproj -scheme StreamHub \
-  -destination 'platform=macOS' -only-testing:StreamHubTests \
+  -destination 'platform=macOS' -only-testing:StreamHubTests -skip-testing:StreamHubTests/LiveIntegrationTests \
   CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= \
   -parallel-testing-enabled NO
 ```
+
+### Live integration checks
+
+The separate **Live integration checks** workflow exercises the actual Swift HTTPS clients against TVmaze search, the documented country and global web schedule examples, and the public GitHub catalogue. It runs for relevant pull requests, weekly and on demand. Offline macOS CI explicitly excludes only this new network-dependent suite; all existing offline regressions remain enabled. The live checks use fixed public inputs, no user data or credentials. For local live checks, select only `StreamHubTests/LiveIntegrationTests` using xcodebuild. A live check failure may indicate an upstream outage or API contract change; it is not proof of playback failure. These checks do not verify commercial streaming, sign-in or DRM.
 
 ## Keyboard shortcuts
 

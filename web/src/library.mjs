@@ -26,6 +26,9 @@ export function validateLibraryFields({ title, kind, link }) {
     throw new Error("Enter a title between 1 and 200 characters.");
   }
   if (!KINDS.has(kind)) throw new Error("Choose a valid entry type.");
+  if (!(link === undefined || link === null || typeof link === "string")) {
+    throw new Error("Use a valid HTTPS link without embedded credentials.");
+  }
   const value = typeof link === "string" ? link.trim() : "";
   if (!value) {
     if (kind === "bookmark") throw new Error("Bookmarks require a valid HTTPS link.");

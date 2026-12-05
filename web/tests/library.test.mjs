@@ -30,6 +30,9 @@ test("reads native Swift JSONEncoder dates and tolerates the web-only extension"
   assert.equal(backup.items[1].watchedAt, null);
   assert.equal(backup.events[0].date, epoch + 2000);
   assert.deepEqual(backup.favoritePlatformIDs, [favoriteID]);
+  const nativeOnly = JSON.parse(nativeFixture);
+  delete nativeOnly.webExtension;
+  assert.deepEqual(parseLibraryBackup(JSON.stringify(nativeOnly)).favoritePlatformIDs, []);
 });
 
 test("writes the native LibraryBackup schema with Swift reference-date seconds", () => {
@@ -86,6 +89,9 @@ test("rejects malformed, unknown, duplicate and dangling backup data", () => {
     events: []
   };
   assert.throws(() => parseLibraryBackup(JSON.stringify(badBookmark)), /watched status/);
+  const duplicateEvents = JSON.parse(nativeFixture);
+  duplicateEvents.events.push({ ...duplicateEvents.events[0] });
+  assert.throws(() => parseLibraryBackup(JSON.stringify(duplicateEvents)), /duplicate/);
   const duplicateFavorites = JSON.parse(nativeFixture);
   duplicateFavorites.webExtension.favoritePlatformIDs.push(favoriteID);
   assert.throws(() => parseLibraryBackup(JSON.stringify(duplicateFavorites)), /duplicate/);

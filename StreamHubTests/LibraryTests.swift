@@ -100,4 +100,50 @@ import Testing
         #expect(item.watchedAt != nil)
         #expect(try reopened.mainContext.fetchCount(FetchDescriptor<LibraryEvent>()) == 1)
     }
+    @Test func acceptsWebBackupWithNativeDateEncodingAndWebExtension() throws {
+        let text = """
+        {
+          "schemaVersion": 1,
+          "items": [
+            {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "title": "Interoperable movie",
+              "kind": "movie",
+              "link": "https://example.org/movie",
+              "createdAt": 0,
+              "watchedAt": 2
+            },
+            {
+              "id": "44444444-4444-4444-8444-444444444444",
+              "title": "A show with optional fields omitted",
+              "kind": "show",
+              "createdAt": 3
+            }
+          ],
+          "events": [
+            {
+              "id": "22222222-2222-4222-8222-222222222222",
+              "itemID": "11111111-1111-4111-8111-111111111111",
+              "action": "markedWatched",
+              "date": 2
+            }
+          ],
+          "webExtension": {
+            "schemaVersion": 1,
+            "favoritePlatformIDs": ["33333333-3333-4333-8333-333333333333"]
+          }
+        }
+        """
+        let container = try LibraryPersistence.makeContainer(inMemory: true)
+        let context = container.mainContext
+        #expect(try LibraryRepository.importBackup(text, in: context) == 2)
+        let items = try context.fetch(FetchDescriptor<LibraryItem>())
+        let movie = try #require(items.first { $0.title == "Interoperable movie" })
+        let show = try #require(items.first { $0.title == "A show with optional fields omitted" })
+        #expect(movie.createdAt == Date(timeIntervalSinceReferenceDate: 0))
+        #expect(movie.watchedAt == Date(timeIntervalSinceReferenceDate: 2))
+        #expect(show.link == nil)
+        #expect(show.watchedAt == nil)
+        #expect(try context.fetchCount(FetchDescriptor<LibraryEvent>()) == 1)
+    }
 }

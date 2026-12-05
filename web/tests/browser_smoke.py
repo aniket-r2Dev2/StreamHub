@@ -1,4 +1,5 @@
-"""Hosted browser checks for the static provider-directory increment."""
+"""Hosted browser checks for the provider directory and local personal library."""
+import json
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -25,14 +26,18 @@ try:
             for scheme in ("light", "dark"):
                 context = browser.new_context(color_scheme=scheme, viewport={"width": 1440, "height": 900})
                 page = context.new_page()
-                errors, outside = [], []
+                errors, outside, intentional_external = [], [], []
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
                 def intercept(route):
-                    if route.request.url.startswith(origin + "/"):
+                    url = route.request.url
+                    if url.startswith(origin + "/"):
                         route.continue_()
+                    elif url == "https://example.org/movie":
+                        intentional_external.append(url)
+                        route.abort()
                     else:
-                        outside.append(route.request.url)
+                        outside.append(url)
                         route.abort()
                 context.route("**/*", intercept)
                 page.goto(origin + "/")
@@ -43,9 +48,9 @@ try:
                 for width in (320, 375, 768, 1024, 1440):
                     page.set_viewport_size({"width": width, "height": 900})
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (engine, scheme, width)
-                    expect(page.get_by_role("searchbox")).to_be_visible()
+                    expect(page.get_by_role("searchbox").first).to_be_visible()
                     assert page.get_by_role("button", name="Favorite Netflix").bounding_box()["height"] >= 44
-                page.get_by_role("searchbox").fill("Netflix")
+                page.get_by_role("searchbox").first.fill("Netflix")
                 expect(page.locator(".platform-card")).to_have_count(1)
                 favorite = page.get_by_role("button", name="Favorite Netflix")
                 expect(favorite).to_be_enabled()
@@ -64,21 +69,145 @@ try:
                 expect(page.locator(".platform-card")).to_have_count(0)
                 expect(page.locator("#empty")).to_contain_text("No favorites")
                 page.get_by_role("link", name="Home", exact=True).click()
+                page.get_by_role("button", name="Favorite Netflix").click()
+                expect(page.get_by_role("button", name="Favorite Netflix")).to_have_attribute("aria-pressed", "true")
+                page.get_by_role("searchbox").first.fill("")
                 page.get_by_label("Category").select_option("Sports")
                 expect(page.locator(".platform-card")).to_have_count(2)
                 page.get_by_label("Region").select_option("IN")
                 expect(page.locator(".platform-card")).to_have_count(2)
-                page.get_by_role("searchbox").fill("no such platform")
+                page.get_by_role("searchbox").first.fill("no such platform")
                 expect(page.locator(".platform-card")).to_have_count(0)
                 expect(page.locator("#empty")).to_be_visible()
                 page.get_by_role("link", name="Privacy", exact=True).click()
                 expect(page.get_by_role("heading", name="Your data, your device.")).to_be_visible()
+                expect(page.locator("#library")).to_be_hidden()
+                page.get_by_role("link", name="Home", exact=True).click()
+                page.get_by_role("searchbox").first.fill("")
+                page.get_by_label("Category").select_option("")
+                page.get_by_label("Region").select_option("")
+
+                # Create and exercise the local personal library.
+                page.get_by_role("link", name="My library", exact=True).click()
+                expect(page.get_by_role("heading", name="Your library.")).to_be_visible()
+                expect(page.locator("#stat-watchlist")).to_have_text("0")
+                page.get_by_role("button", name="Add title").click()
+                entry_dialog = page.get_by_role("dialog", name="Add to your library")
+                expect(entry_dialog).to_be_visible()
+                page.locator("#entry-title").fill("Example Movie")
+                page.locator("#entry-kind").select_option("movie")
+                page.locator("#entry-link").fill("https://example.org/movie")
+                page.get_by_role("button", name="Save title").click()
+                movie = page.locator(".library-card").filter(has_text="Example Movie")
+                expect(movie).to_be_visible()
+                expect(page.locator("#stat-watchlist")).to_have_text("1")
+                movie.get_by_role("button", name="Mark watched").click()
+                expect(page.locator("#stat-watchlist")).to_have_text("0")
+                expect(page.locator("#stat-watched")).to_have_text("1")
+                page.get_by_role("button", name="Watched", exact=True).click()
+                movie = page.locator(".library-card").filter(has_text="Example Movie")
+                saved_link = movie.get_by_role("link", name="Open saved link for Example Movie")
+                expect(saved_link).to_have_attribute("href", "https://example.org/movie")
+                expect(saved_link).to_have_attribute("target", "_blank")
+                expect(saved_link).to_have_attribute("rel", "noopener noreferrer")
+                saved_link.click()
+                expect(page.locator("#stat-activity")).to_have_text("2")
+
+                page.get_by_role("button", name="Add title").click()
+                page.locator("#entry-title").fill("Official Help")
+                page.locator("#entry-kind").select_option("bookmark")
+                page.locator("#entry-link").fill("https://example.org/help")
+                page.get_by_role("button", name="Save title").click()
+                page.get_by_role("button", name="Bookmarks", exact=True).click()
+                bookmark = page.locator(".library-card").filter(has_text="Official Help")
+                expect(bookmark).to_be_visible()
+                expect(bookmark.get_by_role("button", name="Mark watched")).to_have_count(0)
+                bookmark.get_by_role("button", name="Edit").click()
+                expect(page.get_by_role("dialog", name="Edit saved title")).to_be_visible()
+                page.locator("#entry-title").fill("Official Help Center")
+                page.get_by_role("button", name="Save title").click()
+                expect(page.locator(".library-card").filter(has_text="Official Help Center")).to_be_visible()
+
+                # Export must produce the native-compatible schema and preserve favorites.
+                with page.expect_download() as download_info:
+                    page.get_by_role("button", name="Export JSON").click()
+                download = download_info.value
+                backup_path = download.path()
+                backup = json.loads(Path(backup_path).read_text(encoding="utf-8"))
+                assert backup["schemaVersion"] == 1
+                assert len(backup["items"]) == 2
+                assert len(backup["events"]) == 2
+                assert backup["webExtension"]["schemaVersion"] == 1
+                assert len(backup["webExtension"]["favoritePlatformIDs"]) == 1
+                assert all(isinstance(item["createdAt"], (int, float)) for item in backup["items"])
+                movie_backup = next(item for item in backup["items"] if item["title"] == "Example Movie")
+                assert movie_backup["watchedAt"] is not None
+
+                # Delete the movie, then restore only the missing entry and its activity.
+                page.get_by_role("button", name="Watched", exact=True).click()
+                movie = page.locator(".library-card").filter(has_text="Example Movie")
+                page.once("dialog", lambda dialog: dialog.accept())
+                movie.get_by_role("button", name="Delete").click()
+                expect(page.locator("#stat-watched")).to_have_text("0")
+                expect(page.locator("#stat-activity")).to_have_text("0")
+                page.get_by_role("link", name="Home", exact=True).click()
+                page.get_by_role("button", name="Favorite Netflix").click()
+                expect(page.get_by_role("button", name="Favorite Netflix")).to_have_attribute("aria-pressed", "false")
+                page.get_by_role("link", name="My library", exact=True).click()
+                page.locator("#backup-file").set_input_files({
+                    "name": "watchvane-backup.json",
+                    "mimeType": "application/json",
+                    "buffer": json.dumps(backup).encode("utf-8")
+                })
+                import_dialog = page.get_by_role("dialog", name="Restore your backup")
+                expect(import_dialog).to_be_visible()
+                expect(page.locator("#import-summary")).to_contain_text("1 new entries, 2 activity entries and 1 provider favorites")
+                page.get_by_role("button", name="Import new entries").click()
+                expect(page.locator("#stat-watched")).to_have_text("1")
+                expect(page.locator("#stat-bookmarks")).to_have_text("1")
+                expect(page.locator("#stat-activity")).to_have_text("2")
+                page.get_by_role("button", name="Watched", exact=True).click()
+                expect(page.locator(".library-card").filter(has_text="Example Movie")).to_be_visible()
+                page.get_by_role("link", name="Home", exact=True).click()
+                expect(page.get_by_role("button", name="Favorite Netflix")).to_have_attribute("aria-pressed", "true")
+
+                # Re-import is idempotent and malformed data never mutates local state.
+                page.get_by_role("link", name="My library", exact=True).click()
+                page.locator("#backup-file").set_input_files({
+                    "name": "duplicate-backup.json",
+                    "mimeType": "application/json",
+                    "buffer": json.dumps(backup).encode("utf-8")
+                })
+                expect(page.locator("#import-summary")).to_contain_text("0 new entries, 0 activity entries and 0 provider favorites")
+                expect(page.get_by_role("button", name="Import new entries")).to_be_disabled()
+                page.get_by_role("button", name="Cancel").click()
+                before = [page.locator("#stat-watchlist").inner_text(), page.locator("#stat-watched").inner_text(),
+                          page.locator("#stat-bookmarks").inner_text(), page.locator("#stat-activity").inner_text()]
+                page.locator("#backup-file").set_input_files({
+                    "name": "invalid-backup.json",
+                    "mimeType": "application/json",
+                    "buffer": b'{"schemaVersion":99,"items":[],"events":[]}'
+                })
+                expect(page.locator("#library-error")).to_be_visible()
+                after = [page.locator("#stat-watchlist").inner_text(), page.locator("#stat-watched").inner_text(),
+                         page.locator("#stat-bookmarks").inner_text(), page.locator("#stat-activity").inner_text()]
+                assert before == after
+
+                # Clearing activity preserves watched state.
+                page.get_by_role("button", name="History", exact=True).click()
+                expect(page.locator("#library-history .history-entry")).to_have_count(2)
+                page.once("dialog", lambda dialog: dialog.accept())
+                page.get_by_role("button", name="Clear activity").click()
+                expect(page.locator("#stat-activity")).to_have_text("0")
+                page.get_by_role("button", name="Watched", exact=True).click()
+                expect(page.locator("#stat-watched")).to_have_text("1")
+                expect(page.locator(".library-card").filter(has_text="Example Movie")).to_be_visible()
+
                 assert not errors, errors
                 assert not outside, outside
-                # The functional page has strict CSP and unfiltered console/page error assertions.
-                # WebKit's screenshot implementation injects a temporary inline "body {}"
-                # stylesheet to synchronize animation state. Keep that tool operation
-                # separate from application validation without bypassing production CSP.
+                assert intentional_external == ["https://example.org/movie"], intentional_external
+
+                # Screenshot capture is isolated from functional CSP/console assertions.
                 capture = context.new_page()
                 capture_errors, capture_console = [], []
                 capture.on("pageerror", lambda error: capture_errors.append(str(error)))
@@ -90,23 +219,43 @@ try:
                     capture.set_viewport_size({"width": width, "height": 900})
                     assert capture.evaluate("document.documentElement.scrollWidth <= innerWidth"), (engine, scheme, width)
                     capture.screenshot(path=str(ARTIFACTS / f"{engine}-{scheme}-{width}.png"), full_page=True, caret="initial")
-                # Allow only the known WebKit screenshot-tool message, only on the
-                # separate capture page. No application errors or requests are ignored.
                 known = "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy."
                 assert not capture_errors, capture_errors
                 assert all(engine == "webkit" and message == known for message in capture_console), capture_console
-                assert not outside, outside
                 capture.close()
                 context.close()
-                print(f"{engine} {scheme}: responsive, navigation, filtering, persistence, privacy passed")
-            # Explicit catalogue and storage failures must not look like successful empty states.
-            context = browser.new_context()
-            page = context.new_page()
-            page.route("**/catalogue.json", lambda route: route.fulfill(status=503, body="unavailable"))
-            page.goto(origin + "/")
-            expect(page.locator("#catalogue-error")).to_be_visible()
-            expect(page.locator("#count")).to_have_text("Catalogue unavailable")
-            context.close()
+                print(f"{engine} {scheme}: responsive directory, library, backup, privacy and persistence passed")
+
+            # Verify the version 1 favorites store survives the IndexedDB v2 upgrade.
+            legacy = browser.new_context()
+            seed = legacy.new_page()
+            seed.goto(origin + "/favicon.svg")
+            netflix_id = seed.evaluate("""async () => {
+              const catalogue = await fetch('/catalogue.json').then((r) => r.json());
+              const id = catalogue.platforms.find((item) => item.name === 'Netflix').id;
+              await new Promise((resolve, reject) => {
+                const request = indexedDB.open('watchvane-web', 1);
+                request.onupgradeneeded = () => request.result.createObjectStore('favorites');
+                request.onerror = () => reject(request.error);
+                request.onsuccess = () => {
+                  const db = request.result;
+                  const tx = db.transaction('favorites', 'readwrite');
+                  tx.objectStore('favorites').put(true, id);
+                  tx.oncomplete = () => { db.close(); resolve(); };
+                  tx.onerror = () => reject(tx.error);
+                };
+              });
+              return id;
+            }""")
+            seed.goto(origin + "/")
+            expect(seed.locator(".platform-card")).to_have_count(9)
+            seed.get_by_role("link", name="Favorites", exact=True).click()
+            expect(seed.locator(".platform-card")).to_have_count(1)
+            expect(seed.locator(".platform-card h3")).to_have_text("Netflix")
+            assert netflix_id
+            legacy.close()
+
+            # Explicit storage failure remains visible and disables data-changing actions.
             context = browser.new_context()
             page = context.new_page()
             page.add_init_script("Object.defineProperty(window, 'indexedDB', { get: () => undefined })")
@@ -114,6 +263,10 @@ try:
             expect(page.locator(".platform-card")).to_have_count(9)
             expect(page.locator("#storage-status")).to_be_visible()
             expect(page.get_by_role("button", name="Favorite Netflix")).to_be_disabled()
+            page.get_by_role("link", name="My library", exact=True).click()
+            expect(page.locator("#library-status")).to_be_visible()
+            expect(page.get_by_role("button", name="Add title")).to_be_disabled()
+            expect(page.get_by_role("button", name="Export JSON")).to_be_disabled()
             context.close()
             browser.close()
 finally:

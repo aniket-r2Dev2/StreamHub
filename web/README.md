@@ -1,10 +1,10 @@
-# Watchvane web foundation
+# Watchvane web application
 
-This first increment provides a static provider directory with search, category and region hints, local IndexedDB favorites, system appearance, and privacy information. It links to official provider websites rather than embedding playback. No account, runtime package, external font, tracker or backend is needed.
+The static web application includes the official provider directory, local favorites and a private personal library. It uses semantic HTML, CSS custom properties, ES modules and IndexedDB. There is no account, runtime package, external font, tracker, analytics endpoint, paid API or backend.
 
 ## Development
 
-Use Node 22 and Python 3.12 or a compatible supported version. CI pins Ubuntu 24.04 for the selected Playwright browser build, and exact Node/Python patch releases.
+Use Node 22 and Python 3.12 or a compatible supported version.
 
 ```sh
 node --test web/tests/*.test.mjs
@@ -12,10 +12,26 @@ node scripts/build_web.mjs
 python3 -m http.server 8000 --directory web/dist
 ```
 
-Open http://localhost:8000. The build copies the canonical native catalogue and existing shared brand tokens and vector mark. Do not manually edit generated output. Cloudflare Pages can eventually serve `web/dist`; the `_headers` file is prepared but production HTTPS and headers are not yet verified. No deployment is configured.
+Open http://localhost:8000. The build copies the canonical native catalogue and shared brand tokens and vector mark. Do not manually edit generated output. Cloudflare Pages can eventually serve `web/dist`; no deployment is configured.
 
-The hosted web workflow checks syntax, unit tests, shared catalogue, compressed shell budget, Chromium/Firefox/WebKit at five widths and both schemes, keyboard favorites, local persistence, filters, unavailable data/storage states and no third-party requests. Install the pinned browser test dependencies in a virtual environment and run `python3 web/tests/browser_smoke.py` after building to repeat those checks.
+## Personal library
+
+My library supports movies, TV shows and bookmarks; watchlist and watched views; manually recorded watched status; activity history; search; edit and delete; and summary counts. Data stays in this browser's IndexedDB database. Version 2 adds library stores without deleting the existing version 1 favorites store.
+
+The JSON backup uses the native macOS `LibraryBackup` schema version 1: `schemaVersion`, `items` and `events`. Dates use Swift `JSONEncoder`'s default seconds-since-2001 reference date, so native and web library entries can be exchanged. Optional `webExtension` data stores provider favorite IDs; native decoding safely ignores this additional key. The web importer accepts native backups that omit optional `link` and `watchedAt` keys.
+
+Import validates the entire file before writing. It is additive: existing IDs win, local edits are never overwritten, and history is imported only for new items. The import runs in one IndexedDB read/write transaction. Duplicate IDs, dangling activity, unsafe links, invalid dates, unsupported schema and files larger than 8 MiB are rejected. Export is a local file download. Keep backups somewhere private because they may contain saved links and activity.
+
+This increment does not yet export native custom platforms or native preferences, and does not sync across devices. Those are separate roadmap items. The web library does not infer playback from opening a provider link.
+
+## Privacy and security
+
+No library data or favorites are sent to Watchvane servers. No account, analytics, tracking, remote fonts or discovery API is used by this web application. Opening a saved link leaves Watchvane and is recorded locally as a request to open, not evidence of playback. Provider sites apply their own privacy policies. Browser storage can be cleared or evicted, so export backups regularly.
+
+## Validation
+
+The hosted Web CI checks syntax, unit tests, shared catalogue validation, compressed build size, and Chromium/Firefox/WebKit at five widths and both color schemes. Browser checks cover navigation, filtering, favorites persistence, IndexedDB upgrade, library CRUD, watched transitions, activity, export/import, invalid backup rejection, storage failure and unexpected network requests.
 
 Functional browser tests retain strict CSP and unfiltered console/page error checks. Screenshot capture uses a separate page because the WebKit automation tool inserts a temporary stylesheet; the known screenshot-only diagnostic is isolated there, with no CSP bypass or policy relaxation.
 
-Full library, import/export, discovery API integration, offline service worker, automated axe/Lighthouse audits, manual screen-reader verification, formal naming clearance, and production deployment remain separate roadmap milestones. Favorites can be lost if browser data is cleared. No implicit sync.
+Automated axe/Lighthouse audits, manual screen-reader verification, formal naming clearance, custom-platform/preferences interoperability, offline service worker and production deployment remain separate roadmap milestones.

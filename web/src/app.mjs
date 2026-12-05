@@ -1,25 +1,64 @@
 import { displayText, filterPlatforms, validateCatalogue } from "./catalogue.mjs";
-import { openFavorites, readFavorites, setFavorite } from "./storage.mjs";
+import { createLibraryBackup, parseLibraryBackup, previewLibraryImport } from "./library.mjs";
+import {
+  addLibraryItem, clearLibraryHistory, deleteLibraryItem, importLibraryBackup,
+  openWatchvaneDB, readFavorites, readLibrary, recordLinkRequest, setFavorite,
+  toggleWatched, updateLibraryItem
+} from "./storage.mjs";
+
 const $ = (id) => document.getElementById(id);
-const els = Object.fromEntries(["directory", "privacy", "page-title", "page-description", "search", "category", "region",
-  "storage-status", "catalogue-error", "results-title", "count", "platforms", "empty"].map((id) => [id, $(id)]));
-let platforms = [], favorites = new Set(), db = null, loaded = false, route = "home", saving = false;
+const els = Object.fromEntries([
+  "directory", "library", "privacy", "page-title", "page-description", "search", "category", "region",
+  "storage-status", "catalogue-error", "results-title", "count", "platforms", "empty",
+  "library-status", "library-error", "library-search", "library-items", "library-history",
+  "library-toolbar", "library-empty", "stat-watchlist", "stat-watched", "stat-bookmarks", "stat-activity",
+  "entry-dialog", "entry-form", "entry-title", "entry-kind", "entry-link", "entry-error",
+  "entry-dialog-title", "backup-file", "import-dialog", "import-summary", "import-error", "confirm-import"
+].map((id) => [id, $(id)]));
+
+let platforms = [];
+let favorites = new Set();
+let libraryItems = [];
+let libraryEvents = [];
+let db = null;
+let loaded = false;
+let route = "home";
+let libraryTab = "watchlist";
+let editingID = null;
+let pendingBackup = null;
+let saving = false;
+
 function notice(id, message) {
   els[id].textContent = message;
   els[id].hidden = !message;
 }
 function option(value, label) {
   const node = document.createElement("option");
-  node.value = value; node.textContent = label; return node;
+  node.value = value;
+  node.textContent = label;
+  return node;
 }
 function textNode(tag, content, className) {
   const node = document.createElement(tag);
-  node.textContent = displayText(content);
+  node.textContent = displayText(String(content));
   if (className) node.className = className;
   return node;
 }
-function render(focusId = null) {
-  if (!loaded) return;
+function dateLabel(value) {
+  if (!Number.isFinite(value)) return "";
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+}
+function makeButton(label, className, action) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = label;
+  if (className) button.className = className;
+  button.addEventListener("click", action);
+  return button;
+}
+
+function renderDirectory(focusId = null) {
+  if (!loaded || !platforms.length) return;
   const items = filterPlatforms(platforms, {
     query: els.search.value, category: els.category.value, region: els.region.value,
     favoritesOnly: route === "favorites", favorites
@@ -32,23 +71,28 @@ function render(focusId = null) {
   for (const entry of items) {
     const card = document.createElement("article");
     card.className = "platform-card";
-    const top = document.createElement("div"); top.className = "card-top";
+    const top = document.createElement("div");
+    top.className = "card-top";
     const glyph = textNode("span", [...entry.name][0].toUpperCase(), "glyph");
     glyph.setAttribute("aria-hidden", "true");
     const favorite = document.createElement("button");
-    favorite.type = "button"; favorite.className = "favorite"; favorite.dataset.id = entry.id;
+    favorite.type = "button";
+    favorite.className = "favorite";
+    favorite.dataset.id = entry.id;
     const selected = favorites.has(entry.id);
     favorite.textContent = selected ? "★" : "☆";
     favorite.setAttribute("aria-label", displayText("Favorite " + entry.name));
     favorite.setAttribute("aria-pressed", String(selected));
     favorite.disabled = !db || saving;
-    favorite.addEventListener("click", () => toggle(entry.id));
+    favorite.addEventListener("click", () => toggleFavorite(entry.id));
     top.append(glyph, favorite);
     const label = textNode("h3", entry.name);
     const pricing = { subscription: "Subscription", mixed: "Mixed access", free: "Free access listed" }[entry.pricing];
     const meta = textNode("p", entry.categories.join(" · ") + " · " + pricing, "metadata");
     const link = textNode("a", "Open website", "open-link");
-    link.href = entry.url; link.target = "_blank"; link.rel = "noopener noreferrer";
+    link.href = entry.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
     link.setAttribute("aria-label", displayText("Open " + entry.name + " website in new tab"));
     card.append(top, label, meta, link);
     fragment.append(card);
@@ -60,37 +104,288 @@ function render(focusId = null) {
     else els.search.focus();
   }
 }
-async function toggle(id) {
+async function toggleFavorite(id) {
   if (!db || saving) return;
   saving = true;
-  for (const button of els.platforms.querySelectorAll("button")) button.disabled = true;
+  renderDirectory();
   try {
     await setFavorite(db, id, !favorites.has(id));
     favorites = await readFavorites(db);
     notice("storage-status", "");
   } catch {
     notice("storage-status", "Favorites could not be saved. Reload to check your stored favorites.");
-  } finally { saving = false; render(id); }
+  } finally {
+    saving = false;
+    renderDirectory(id);
+  }
 }
+
+function renderLibrary() {
+  if (!loaded) return;
+  const watchlist = libraryItems.filter((item) => item.kind !== "bookmark" && item.watchedAt === null).length;
+  const watched = libraryItems.filter((item) => item.kind !== "bookmark" && item.watchedAt !== null).length;
+  const bookmarks = libraryItems.filter((item) => item.kind === "bookmark").length;
+  els["stat-watchlist"].textContent = String(watchlist);
+  els["stat-watched"].textContent = String(watched);
+  els["stat-bookmarks"].textContent = String(bookmarks);
+  els["stat-activity"].textContent = String(libraryEvents.length);
+  for (const button of document.querySelectorAll("[data-library-tab]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.libraryTab === libraryTab));
+  }
+  const historyMode = libraryTab === "history";
+  els["library-items"].hidden = historyMode;
+  els["library-history"].hidden = !historyMode;
+  els["library-toolbar"].hidden = historyMode;
+  $("clear-history").disabled = !db || libraryEvents.length === 0;
+  $("add-title").disabled = !db;
+  $("export-backup").disabled = !db;
+  els["backup-file"].disabled = !db;
+
+  const query = els["library-search"].value.trim().toLocaleLowerCase();
+  if (historyMode) {
+    const byID = new Map(libraryItems.map((item) => [item.id, item]));
+    const sorted = [...libraryEvents].sort((a, b) => b.date - a.date);
+    const fragment = document.createDocumentFragment();
+    for (const event of sorted) {
+      const item = byID.get(event.itemID);
+      const row = document.createElement("article");
+      row.className = "history-entry";
+      const title = textNode("strong", item?.title ?? "Saved title");
+      const action = {
+        markedWatched: "Marked watched",
+        markedUnwatched: "Marked unwatched",
+        openedLink: "Opened saved link"
+      }[event.action] ?? "Activity";
+      const timestamp = textNode("time", dateLabel(event.date));
+    timestamp.dateTime = new Date(event.date).toISOString();
+    row.append(title, textNode("span", action), timestamp);
+      fragment.append(row);
+    }
+    els["library-history"].replaceChildren(fragment);
+    els["library-empty"].hidden = sorted.length > 0;
+    els["library-empty"].textContent = "No activity yet. Mark a title watched or open a saved link.";
+    return;
+  }
+
+  const visible = libraryItems.filter((item) => {
+    const matches = !query || item.title.toLocaleLowerCase().includes(query);
+    if (!matches) return false;
+    if (libraryTab === "watchlist") return item.kind !== "bookmark" && item.watchedAt === null;
+    if (libraryTab === "watched") return item.kind !== "bookmark" && item.watchedAt !== null;
+    return item.kind === "bookmark";
+  }).sort((a, b) => b.createdAt - a.createdAt);
+
+  const fragment = document.createDocumentFragment();
+  for (const item of visible) {
+    const card = document.createElement("article");
+    card.className = "library-card";
+    const head = document.createElement("div");
+    head.className = "library-card-head";
+    const kindLabel = { movie: "Movie", show: "TV show", bookmark: "Bookmark" }[item.kind];
+    head.append(textNode("span", kindLabel, "kind-pill"));
+    head.append(textNode("span", item.watchedAt === null && item.kind !== "bookmark" ? "To watch" :
+      item.watchedAt !== null ? "Watched" : "Saved", "status-pill"));
+    const title = textNode("h3", item.title);
+    const meta = textNode("p", "Added " + dateLabel(item.createdAt), "library-meta");
+    card.append(head, title, meta);
+    if (item.link) {
+      const link = textNode("a", "Open saved link", "open-link");
+      link.href = item.link;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.setAttribute("aria-label", displayText("Open saved link for " + item.title));
+      link.addEventListener("click", () => {
+        if (!db) return;
+        recordLinkRequest(db, item.id).then(refreshLibrary).catch((error) => notice("library-error", error.message));
+      });
+      card.append(link);
+    }
+    const actions = document.createElement("div");
+    actions.className = "library-card-actions";
+    if (item.kind !== "bookmark") {
+      actions.append(makeButton(item.watchedAt === null ? "Mark watched" : "Mark unwatched", "quiet-button",
+        () => changeWatched(item.id)));
+    }
+    actions.append(makeButton("Edit", "quiet-button", () => openEntryDialog(item)));
+    actions.append(makeButton("Delete", "danger-button", () => removeEntry(item)));
+    card.append(actions);
+    fragment.append(card);
+  }
+  els["library-items"].replaceChildren(fragment);
+  els["library-empty"].hidden = visible.length > 0;
+  els["library-empty"].textContent = libraryTab === "watchlist" && libraryItems.length === 0
+    ? "Your watchlist is empty. Add a movie or show to get started."
+    : libraryTab === "bookmarks" ? "No bookmarks yet. Save an official link for later."
+      : "No matching saved titles.";
+}
+async function refreshLibrary() {
+  if (!db) return;
+  const result = await readLibrary(db);
+  libraryItems = result.items;
+  libraryEvents = result.events;
+  renderLibrary();
+}
+async function changeWatched(id) {
+  if (!db) return;
+  try {
+    await toggleWatched(db, id);
+    await refreshLibrary();
+    notice("library-status", "Watched status updated.");
+    notice("library-error", "");
+  } catch (error) { notice("library-error", error.message); }
+}
+async function removeEntry(item) {
+  if (!db || !window.confirm("Delete this saved entry and its activity?")) return;
+  try {
+    await deleteLibraryItem(db, item.id);
+    await refreshLibrary();
+    notice("library-status", "Entry and related activity deleted.");
+    notice("library-error", "");
+  } catch (error) { notice("library-error", error.message); }
+}
+function openEntryDialog(item = null) {
+  if (!db) return;
+  editingID = item?.id ?? null;
+  els["entry-form"].reset();
+  els["entry-title"].value = item?.title ?? "";
+  els["entry-kind"].value = item?.kind ?? "movie";
+  els["entry-kind"].disabled = Boolean(item);
+  els["entry-link"].value = item?.link ?? "";
+  els["entry-dialog-title"].textContent = item ? "Edit saved title" : "Add to your library";
+  notice("entry-error", "");
+  els["entry-dialog"].showModal();
+  els["entry-title"].focus();
+}
+async function saveEntry(event) {
+  event.preventDefault();
+  if (!db) return;
+  const fields = { title: els["entry-title"].value, kind: els["entry-kind"].value, link: els["entry-link"].value };
+  try {
+    if (editingID) await updateLibraryItem(db, editingID, fields);
+    else await addLibraryItem(db, fields);
+    libraryTab = fields.kind === "bookmark" ? "bookmarks" : "watchlist";
+    els["library-search"].value = "";
+    els["entry-dialog"].close();
+    await refreshLibrary();
+    notice("library-status", editingID ? "Saved entry updated." : "Added to your library.");
+    notice("library-error", "");
+    editingID = null;
+  } catch (error) { notice("entry-error", error.message); }
+}
+async function exportBackup() {
+  if (!db) return;
+  try {
+    const data = await readLibrary(db);
+    const text = createLibraryBackup(data.items, data.events, favorites);
+    const blob = new Blob([text], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "watchvane-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+    anchor.hidden = true;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    notice("library-status", "Backup exported. Keep the file somewhere private.");
+    notice("library-error", "");
+  } catch (error) { notice("library-error", error.message); }
+}
+async function previewBackup(file) {
+  if (!db || !file) return;
+  pendingBackup = null;
+  notice("library-error", "");
+  notice("import-error", "");
+  try {
+    if (file.size > 8 * 1024 * 1024) throw new Error("This backup exceeds the supported 8 MiB size.");
+    const backup = parseLibraryBackup(await file.text());
+    const current = await readLibrary(db);
+    const preview = previewLibraryImport(backup, current.items, current.events, favorites);
+    pendingBackup = backup;
+    els["import-summary"].textContent =
+      preview.newItems.length + " new entries, " + preview.newEvents.length + " activity entries and " +
+      preview.newFavorites.length + " provider favorites will be added. Existing data will not be overwritten.";
+    els["confirm-import"].disabled = !preview.newItems.length && !preview.newFavorites.length;
+    els["import-dialog"].showModal();
+  } catch (error) {
+    notice("library-error", error.message);
+  } finally { els["backup-file"].value = ""; }
+}
+async function applyBackup() {
+  if (!db || !pendingBackup) return;
+  els["confirm-import"].disabled = true;
+  try {
+    const result = await importLibraryBackup(db, pendingBackup);
+    favorites = await readFavorites(db);
+    await refreshLibrary();
+    notice("library-status", "Restored " + result.items + " entries, " + result.events +
+      " activity entries and " + result.favorites + " provider favorites.");
+    notice("library-error", "");
+    pendingBackup = null;
+    els["import-dialog"].close();
+  } catch (error) {
+    notice("import-error", error.message);
+    els["confirm-import"].disabled = false;
+  }
+}
+async function clearHistory() {
+  if (!db || !libraryEvents.length) return;
+  if (!window.confirm("Clear all library activity? Watched status will be kept.")) return;
+  try {
+    await clearLibraryHistory(db);
+    await refreshLibrary();
+    notice("library-status", "Activity cleared. Watched status was kept.");
+  } catch (error) { notice("library-error", error.message); }
+}
+
 function navigate() {
   const hash = location.hash.slice(1);
-  route = ["favorites", "privacy"].includes(hash) ? hash : "home";
+  route = ["library", "favorites", "privacy"].includes(hash) ? hash : "home";
   for (const link of document.querySelectorAll("[data-route]")) {
     if (link.dataset.route === route) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  els.directory.hidden = route === "privacy";
+  els.directory.hidden = !["home", "favorites"].includes(route);
+  els.library.hidden = route !== "library";
   els.privacy.hidden = route !== "privacy";
-  els["page-title"].textContent = route === "favorites" ? "Your favorites." : "Your entertainment.";
-  els["page-description"].textContent = route === "favorites" ? "Your saved streaming platforms on this device." : "Explore official streaming platforms and keep your favorites close.";
-  els["results-title"].textContent = route === "favorites" ? "Saved platforms" : "Platforms";
-  document.title = route === "privacy" ? "Watchvane | Privacy" : route === "favorites" ? "Watchvane | Favorites" : "Watchvane | Your entertainment";
-  render();
+  if (route === "favorites") {
+    els["page-title"].textContent = "Your favorites.";
+    els["page-description"].textContent = "Your saved streaming platforms on this device.";
+    els["results-title"].textContent = "Saved platforms";
+  } else {
+    els["page-title"].textContent = "Your entertainment.";
+    els["page-description"].textContent = "Explore official streaming platforms and keep your favorites close.";
+    els["results-title"].textContent = "Platforms";
+  }
+  document.title = route === "privacy" ? "Watchvane | Privacy" :
+    route === "library" ? "Watchvane | My library" :
+      route === "favorites" ? "Watchvane | Favorites" : "Watchvane | Your entertainment";
+  renderDirectory();
+  renderLibrary();
 }
+
 async function init() {
   navigate();
   window.addEventListener("hashchange", navigate);
-  for (const element of [els.search, els.category, els.region]) element.addEventListener(element === els.search ? "input" : "change", () => render());
+  for (const element of [els.search, els.category, els.region]) {
+    element.addEventListener(element === els.search ? "input" : "change", renderDirectory);
+  }
+  els["library-search"].addEventListener("input", renderLibrary);
+  for (const button of document.querySelectorAll("[data-library-tab]")) {
+    button.addEventListener("click", () => { libraryTab = button.dataset.libraryTab; renderLibrary(); });
+  }
+  $("add-title").addEventListener("click", () => openEntryDialog());
+  $("cancel-entry").addEventListener("click", () => els["entry-dialog"].close());
+  els["entry-form"].addEventListener("submit", saveEntry);
+  els["entry-kind"].addEventListener("change", () => {
+    els["entry-link"].placeholder = els["entry-kind"].value === "bookmark" ? "https://... (required)" : "https://...";
+  });
+  $("export-backup").addEventListener("click", exportBackup);
+  els["backup-file"].addEventListener("change", () => previewBackup(els["backup-file"].files?.[0]));
+  $("cancel-import").addEventListener("click", () => { pendingBackup = null; els["import-dialog"].close(); });
+  els["confirm-import"].addEventListener("click", applyBackup);
+  $("clear-history").addEventListener("click", clearHistory);
+
   const [catalogue, storage] = await Promise.allSettled([
     (async () => {
       const response = await fetch("./catalogue.json", { credentials: "omit", redirect: "error" });
@@ -100,28 +395,36 @@ async function init() {
       return validateCatalogue(JSON.parse(data));
     })(),
     (async () => {
-      const database = await openFavorites();
-      try { return { database, saved: await readFavorites(database) }; }
-      catch (error) { database.close(); throw error; }
+      const database = await openWatchvaneDB();
+      try {
+        const [saved, library] = await Promise.all([readFavorites(database), readLibrary(database)]);
+        return { database, saved, library };
+      } catch (error) { database.close(); throw error; }
     })()
   ]);
-  if (storage.status === "fulfilled") { db = storage.value.database; favorites = storage.value.saved; }
-  else notice("storage-status", "Local favorites are unavailable in this browser. You can still browse platforms.");
-  if (catalogue.status !== "fulfilled") {
+  if (storage.status === "fulfilled") {
+    db = storage.value.database;
+    favorites = storage.value.saved;
+    libraryItems = storage.value.library.items;
+    libraryEvents = storage.value.library.events;
+  } else {
+    notice("storage-status", "Local favorites and library are unavailable in this browser. You can still browse platforms.");
+    notice("library-status", "Local storage is unavailable. Library actions are disabled.");
+  }
+  if (catalogue.status === "fulfilled") {
+    platforms = catalogue.value;
+    const categories = [...new Set(platforms.flatMap((entry) => entry.categories))].sort();
+    const regions = [...new Set(platforms.flatMap((entry) => entry.regions).filter((value) => value !== "*"))].sort();
+    const names = new Intl.DisplayNames(["en"], { type: "region" });
+    for (const category of categories) els.category.append(option(category, displayText(category)));
+    for (const region of regions) els.region.append(option(region, displayText(names.of(region) ?? region)));
+  } else {
     notice("catalogue-error", "The platform catalogue could not be loaded. Reload to try again.");
     els.count.textContent = "Catalogue unavailable";
-    return;
   }
-  platforms = catalogue.value;
-  const categories = [...new Set(platforms.flatMap((entry) => entry.categories))].sort();
-  const regions = [...new Set(platforms.flatMap((entry) => entry.regions).filter((value) => value !== "*"))].sort();
-  const names = new Intl.DisplayNames(["en"], { type: "region" });
-  for (const category of categories) els.category.append(option(category, displayText(category)));
-  for (const region of regions) els.region.append(option(region, displayText(names.of(region) ?? region)));
   loaded = true;
-  render();
-  // Keep the connection valid when a page is restored from the back/forward cache.
-  // Browser teardown releases it; a version change closes it in openFavorites.
+  renderDirectory();
+  renderLibrary();
 }
 init().catch(() => {
   notice("catalogue-error", "Watchvane could not start. Reload to try again.");

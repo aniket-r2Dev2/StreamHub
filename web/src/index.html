@@ -57,6 +57,7 @@
           <button id="add-title" class="primary-button" type="button">Add title</button>
           <button id="export-backup" type="button">Export JSON</button>
           <label class="file-button">Import backup<input id="backup-file" type="file" accept=".json,application/json"></label>
+          <button id="clear-history" type="button" class="quiet-button">Clear activity</button>
         </div>
       </div>
       <p id="library-status" class="notice status-notice" role="status" hidden></p>
@@ -75,7 +76,6 @@
       </div>
       <div id="library-toolbar" class="library-toolbar">
         <label>Search saved titles<input id="library-search" type="search" maxlength="100" placeholder="Search your library"></label>
-        <button id="clear-history" type="button" class="quiet-button">Clear activity</button>
       </div>
       <div id="library-items" class="library-grid"></div>
       <div id="library-history" class="history-list" hidden></div>

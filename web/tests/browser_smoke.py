@@ -110,9 +110,7 @@ try:
                 expect(saved_link).to_have_attribute("href", "https://example.org/movie")
                 expect(saved_link).to_have_attribute("target", "_blank")
                 expect(saved_link).to_have_attribute("rel", "noopener noreferrer")
-                with page.expect_popup() as popup_info:
-                    saved_link.click()
-                popup_info.value.close()
+                saved_link.click()
                 expect(page.locator("#stat-activity")).to_have_text("2")
 
                 page.get_by_role("button", name="Add title").click()

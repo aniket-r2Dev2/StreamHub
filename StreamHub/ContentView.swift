@@ -6,6 +6,7 @@ struct ContentView: View {
     let libraryContainer: ModelContainer?
     @State private var showLibrary = false
     @State private var showDiscovery = false
+    @State private var showMovies = false
     @StateObject private var manager = PlatformManager()
     @State private var selectedID: UUID?
     @AppStorage("streamHubAppearance") private var appearance: Appearance = .system
@@ -23,6 +24,7 @@ struct ContentView: View {
     private func open(_ id: UUID) {
         showLibrary = false
         showDiscovery = false
+        showMovies = false
         selectedID = id
         manager.recordOpened(id)
     }
@@ -31,21 +33,26 @@ struct ContentView: View {
         NavigationSplitView(columnVisibility: $visibility) {
             List(selection: $selectedID) {
                 Section {
-                    Button { showLibrary = false; showDiscovery = false; selectedID = nil } label: {
+                    Button { showLibrary = false; showDiscovery = false; showMovies = false; selectedID = nil } label: {
                         Label("Home", systemImage: "house")
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("sidebar-home")
-                    Button { selectedID = nil; showDiscovery = false; showLibrary = true } label: {
+                    Button { selectedID = nil; showDiscovery = false; showMovies = false; showLibrary = true } label: {
                         Label("My Library", systemImage: "bookmark")
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("sidebar-library")
-                    Button { selectedID = nil; showLibrary = false; showDiscovery = true } label: {
+                    Button { selectedID = nil; showLibrary = false; showMovies = false; showDiscovery = true } label: {
                         Label("Discover", systemImage: "sparkles")
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("sidebar-discovery")
+                    Button { selectedID = nil; showLibrary = false; showDiscovery = false; showMovies = true } label: {
+                        Label("Movies", systemImage: "film")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("sidebar-movies")
                     Button { showPalette = true } label: { Label("Search", systemImage: "magnifyingglass") }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("sidebar-search")
@@ -53,7 +60,7 @@ struct ContentView: View {
                 Section("Streaming platforms") {
                     ForEach(manager.visiblePlatforms) { platform in
                         HStack {
-                            Label(platform.name, systemImage: platform.icon)
+                            Label(platform.name.uiDisplay, systemImage: platform.icon)
                             Spacer()
                             if manager.favorites.contains(platform.id) {
                                 Image(systemName: "star.fill").foregroundStyle(.secondary)
@@ -82,7 +89,7 @@ struct ContentView: View {
                     Picker("Region", selection: $manager.region) {
                         Text("All regions").tag("All")
                         ForEach(manager.availableRegions, id: \.self) { code in
-                            Text(Locale.current.localizedString(forRegionCode: code) ?? code).tag(code)
+                            Text((Locale.current.localizedString(forRegionCode: code) ?? code).uiDisplay).tag(code)
                         }
                     }
                     .accessibilityIdentifier("region-picker")
@@ -129,7 +136,9 @@ struct ContentView: View {
                 .padding(12)
             }
         } detail: {
-            if showDiscovery {
+            if showMovies {
+                MovieDiscoveryView(libraryContainer: libraryContainer)
+            } else if showDiscovery {
                 DiscoveryView(libraryContainer: libraryContainer)
             } else if showLibrary {
                 if let libraryContainer {
@@ -143,7 +152,7 @@ struct ContentView: View {
                     if !platform.isCustom, manager.entry(for: platform.id)?.playbackMode == "browser" {
                         VStack(spacing: 14) {
                             Image(systemName: platform.icon).font(.largeTitle)
-                            Text(platform.name).font(.title)
+                            Text(platform.name.uiDisplay).font(.title)
                             Text("Use your supported browser for this service.").foregroundStyle(.secondary)
                             Button("Open in Browser") { NSWorkspace.shared.open(url) }
                                 .accessibilityIdentifier("browser-only-open")
@@ -173,7 +182,7 @@ struct ContentView: View {
             }
         }
         .onChange(of: selectedID) { _, id in
-            if let id { showLibrary = false; showDiscovery = false; manager.recordOpened(id) }
+            if let id { showLibrary = false; showDiscovery = false; showMovies = false; manager.recordOpened(id) }
         }
         .onChange(of: manager.platforms) { _, platforms in
             if let id = selectedID, !platforms.contains(where: { $0.id == id }) { selectedID = nil }
@@ -182,9 +191,9 @@ struct ContentView: View {
             PlatformPalette(manager: manager, onOpen: open)
         }
         .onReceive(NotificationCenter.default.publisher(for: .showPlatformPalette)) { _ in showPalette = true }
-        .onReceive(NotificationCenter.default.publisher(for: .showHome)) { _ in showLibrary = false; showDiscovery = false; selectedID = nil }
-        .onReceive(NotificationCenter.default.publisher(for: .showLibrary)) { _ in selectedID = nil; showDiscovery = false; showLibrary = true }
-        .onReceive(NotificationCenter.default.publisher(for: .showDiscovery)) { _ in selectedID = nil; showLibrary = false; showDiscovery = true }
+        .onReceive(NotificationCenter.default.publisher(for: .showHome)) { _ in showLibrary = false; showDiscovery = false; showMovies = false; selectedID = nil }
+        .onReceive(NotificationCenter.default.publisher(for: .showLibrary)) { _ in selectedID = nil; showDiscovery = false; showMovies = false; showLibrary = true }
+        .onReceive(NotificationCenter.default.publisher(for: .showDiscovery)) { _ in selectedID = nil; showLibrary = false; showMovies = false; showDiscovery = true }
         .sheet(isPresented: $showAdd) {
             AddPlatformView(manager: manager) { platform in
                 open(platform.id)
@@ -255,8 +264,8 @@ private struct PlatformDetail: View {
                     .help("Reload")
                     .accessibilityLabel("Reload")
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(platform.name).font(.headline)
-                    Text(browser.url?.host ?? url.host ?? "")
+                    Text(platform.name.uiDisplay).font(.headline)
+                    Text((browser.url?.host ?? url.host ?? "").uiDisplay)
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         .textSelection(.enabled)
                 }
@@ -278,7 +287,7 @@ private struct PlatformDetail: View {
             if browser.isLoading { ProgressView().progressViewStyle(.linear).padding(.horizontal, 12) }
             if let error = browser.error {
                 HStack {
-                    Label(error, systemImage: "exclamationmark.triangle").font(.callout)
+                    Label(error.uiDisplay, systemImage: "exclamationmark.triangle").font(.callout)
                     Spacer()
                     Button("Retry") { send(.reload) }
                     Button("Open in Browser", action: openBrowser)

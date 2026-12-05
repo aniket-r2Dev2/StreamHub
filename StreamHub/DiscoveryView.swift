@@ -54,7 +54,7 @@ struct DiscoveryView: View {
             HStack {
                 Picker("Country", selection: $country) {
                     ForEach(countries, id: \.self) { code in
-                        Text(Locale.current.localizedString(forRegionCode: code) ?? code).tag(code)
+                        Text((Locale.current.localizedString(forRegionCode: code) ?? code).uiDisplay).tag(code)
                     }
                 }
                 DatePicker("Date", selection: $date, displayedComponents: .date)
@@ -68,11 +68,11 @@ struct DiscoveryView: View {
             HStack {
                 Picker("Genre", selection: $genre) {
                     Text("All").tag("All")
-                    ForEach(genres, id: \.self) { Text($0).tag($0) }
+                    ForEach(genres, id: \.self) { Text($0.uiDisplay).tag($0) }
                 }
                 Picker("Language", selection: $language) {
                     Text("All").tag("All")
-                    ForEach(languages, id: \.self) { Text($0).tag($0) }
+                    ForEach(languages, id: \.self) { Text($0.uiDisplay).tag($0) }
                 }
                 Spacer()
                 if let request = store.activeRequest {
@@ -99,10 +99,10 @@ struct DiscoveryView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let error = store.error {
-                Text(error + (store.fetchedAt == nil ? "" : " Showing previously fetched results."))
+                Text((error + (store.fetchedAt == nil ? "" : " Showing previously fetched results.")).uiDisplay)
                     .foregroundStyle(.secondary)
             }
-            if let message { Text(message).font(.caption).foregroundStyle(.secondary) }
+            if let message { Text(message.uiDisplay).font(.caption).foregroundStyle(.secondary) }
             if showRecommendations {
                 if recommendations.isEmpty {
                     ContentUnavailableView("No recommendations yet", systemImage: "sparkles",
@@ -114,7 +114,7 @@ struct DiscoveryView: View {
                             ForEach(recommendations) { recommendation in
                                 VStack(alignment: .leading, spacing: 4) {
                                     showRow(recommendation.result)
-                                    Text(recommendation.reasons.joined(separator: " · "))
+                                    Text(recommendation.reasons.joined(separator: " · ").uiDisplay)
                                         .font(.caption).foregroundStyle(.secondary)
                                         .accessibilityIdentifier("recommendation-reasons-\(recommendation.id)")
                                 }
@@ -166,13 +166,13 @@ struct DiscoveryView: View {
                 .frame(width: 48, height: 48)
                 .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
             VStack(alignment: .leading, spacing: 4) {
-                Text(show.name).font(.headline)
+                Text(show.name.uiDisplay).font(.headline)
                     .accessibilityIdentifier("discovery-title-\(show.id)")
-                Text(([show.language].compactMap { $0 } + show.genres).joined(separator: " · "))
+                Text(([show.language].compactMap { $0 } + show.genres).joined(separator: " · ").uiDisplay)
                     .font(.caption).foregroundStyle(.secondary)
-                Text("Listed channel: " + show.channel + (show.channelRegion.map { " (\($0))" } ?? ""))
+                Text(("Listed channel: " + show.channel + (show.channelRegion.map { " (\($0))" } ?? "")).uiDisplay)
                     .font(.caption).foregroundStyle(.secondary)
-                if let date = result.airDate { Text("Listed air date: " + date).font(.caption) }
+                if let date = result.airDate { Text(("Listed air date: " + date).uiDisplay).font(.caption) }
                 if let rating = show.rating?.average, (0...10).contains(rating) {
                     Text("TVmaze rating: " + rating.formatted(.number.precision(.fractionLength(1))) + "/10")
                         .font(.caption).foregroundStyle(.secondary)
@@ -259,7 +259,7 @@ private struct DiscoveryPreferenceEditor: View {
                     Text("Genres").font(.headline)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), alignment: .leading)], alignment: .leading) {
                         ForEach(genreOptions, id: \.self) { option in
-                            Toggle(option, isOn: Binding(
+                            Toggle(option.uiDisplay, isOn: Binding(
                                 get: { preferences.genres.contains(option) },
                                 set: { if $0 { preferences.genres.insert(option) } else { preferences.genres.remove(option) } }
                             )).toggleStyle(.checkbox)
@@ -269,7 +269,7 @@ private struct DiscoveryPreferenceEditor: View {
                     Text("Languages").font(.headline)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), alignment: .leading)], alignment: .leading) {
                         ForEach(languageOptions, id: \.self) { option in
-                            Toggle(option, isOn: Binding(
+                            Toggle(option.uiDisplay, isOn: Binding(
                                 get: { preferences.languages.contains(option) },
                                 set: { if $0 { preferences.languages.insert(option) } else { preferences.languages.remove(option) } }
                             )).toggleStyle(.checkbox)

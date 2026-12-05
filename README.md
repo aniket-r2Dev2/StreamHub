@@ -29,11 +29,15 @@ Open **Discover** (Cmd+D) to search TV shows, browse country-specific schedules 
 
 TV metadata is provided by [TVmaze](https://www.tvmaze.com/) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The app's original code remains MIT; TVmaze-derived metadata is subject to its separate licence, including attribution and share-alike for adapted data. Saved discovery titles retain their TVmaze source links (including in backups); preserve attribution and licence when redistributing TVmaze-derived data. No external artwork or summaries are bundled. See [TVmaze API documentation](https://www.tvmaze.com/api).
 
-Listed network/web-channel information and schedules are not verified streaming availability, prices, free-to-watch offers or trending rankings. General movie discovery, optional TMDB and richer regional availability remain future work. Saving a show links to its metadata page, not a playback URL.
+Listed network/web-channel information and schedules are not verified streaming availability, prices, free-to-watch offers or trending rankings. Keyless movie search is available separately; optional TMDB and richer regional availability remain future work. Saving a show links to its metadata page, not a playback URL.
 
 ### Local recommendations
 
 Choose explicit genre and language preferences in Discover, then enable Recommended for me. Current search/schedule results are ranked by matching genres (3 points each) and language (2 points); ties retain source order. Saved titles are excluded, reasons are displayed, and no matches are invented when preferences are empty. Preferences stay in local app settings and can be reset. This is not global trending or a comprehensive recommendation catalogue.
+
+### Keyless movie search
+
+Open **Movies** in the sidebar to find film titles using the public [Wikidata Action API](https://www.mediawiki.org/wiki/Wikibase/API). Structured data is [CC0](https://www.wikidata.org/wiki/Wikidata:Licensing). No account, API key, artwork or server is required. Results are limited to films directly classified as film (P31/Q11424) among the first 15 English-label/alias search matches; subclasses, other languages and some films may be missing. Results retain source order and link to Wikidata, not to streaming playback. Saving a result creates a local movie entry with its metadata link. Search terms, returned entity IDs and IP address go to Wikidata; the library is not uploaded. No persistent search-result cache. Interactive searches omit the optional replication-lag parameter; scheduled and CI requests use maxlag=5 and respect the server delay, with at most three retries and a total wait budget of 120 seconds. API error envelopes are treated as errors rather than empty results. TMDB remains optional future work pending approved branding/terms verification; trending and verified regional/free streaming availability are not implemented.
 
 ## Personal library
 
@@ -74,7 +78,7 @@ xcodebuild test -project StreamHub.xcodeproj -scheme StreamHub \
 
 ### Live integration checks
 
-The separate **Live integration checks** workflow exercises the actual Swift HTTPS clients against TVmaze search, the documented country and global web schedule examples, and the public GitHub catalogue. It runs for relevant pull requests, weekly and on demand. Offline macOS CI explicitly excludes only this new network-dependent suite; all existing offline regressions remain enabled. The live checks use fixed public inputs, no user data or credentials. For local live checks, select only `StreamHubTests/LiveIntegrationTests` using xcodebuild. A live check failure may indicate an upstream outage or API contract change; it is not proof of playback failure. These checks do not verify commercial streaming, sign-in or DRM.
+The separate **Live integration checks** workflow exercises the actual Swift HTTPS clients against TVmaze search, the documented country and global web schedule examples, the public GitHub catalogue and Wikidata film search. It runs for relevant pull requests, weekly and on demand. Offline macOS CI explicitly excludes only this new network-dependent suite; all existing offline regressions remain enabled. The live checks use fixed public inputs, no user data or credentials. For local live checks, select only `StreamHubTests/LiveIntegrationTests` using xcodebuild. A live check failure may indicate an upstream outage or API contract change; it is not proof of playback failure. These checks do not verify commercial streaming, sign-in or DRM.
 
 ## Keyboard shortcuts
 

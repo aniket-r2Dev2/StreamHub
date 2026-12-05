@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - 'StreamHub/Discovery.swift'
+      - 'StreamHub/MovieDiscovery.swift'
       - 'StreamHub/Catalogue.swift'
       - 'StreamHubTests/LiveIntegrationTests.swift'
       - '.github/workflows/live-integration.yml'

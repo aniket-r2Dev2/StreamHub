@@ -75,7 +75,7 @@ struct HomeDashboard: View {
                         HStack(spacing: 12) {
                             ForEach(recents) { platform in
                                 Button { onOpen(platform.id) } label: {
-                                    Label(platform.name, systemImage: platform.icon)
+                                    Label(platform.name.uiDisplay, systemImage: platform.icon)
                                         .padding(10)
                                         .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
                                 }
@@ -147,12 +147,12 @@ private struct PlatformTile: View {
                         .foregroundStyle(favorite ? Color.orange : Color.secondary)
                 }
                 .buttonStyle(.borderless)
-                .accessibilityLabel(favorite ? "Remove \(platform.name) from favorites" : "Add \(platform.name) to favorites")
+                .accessibilityLabel((favorite ? "Remove \(platform.name) from favorites" : "Add \(platform.name) to favorites").uiDisplay)
             }
             Button(action: onOpen) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(platform.name).font(.headline).lineLimit(1)
-                    Text(entry?.categories.joined(separator: " · ") ?? "Custom platform")
+                    Text(platform.name.uiDisplay).font(.headline).lineLimit(1)
+                    Text((entry?.categories.joined(separator: " · ") ?? "Custom platform").uiDisplay)
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     Label(entry?.playbackMode == "browser" ? "Open in browser" : "Open platform",
                           systemImage: entry?.playbackMode == "browser" ? "arrow.up.right.square" : "play.circle")
@@ -162,7 +162,7 @@ private struct PlatformTile: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Open \(platform.name)")
+            .accessibilityLabel("Open \(platform.name)".uiDisplay)
             .accessibilityIdentifier("platform-card-\(platform.id.uuidString)")
         }
         .padding(14)
@@ -204,9 +204,9 @@ struct PlatformPalette: View {
                     ForEach(results) { platform in
                         Button { open(platform.id) } label: {
                             HStack {
-                                Label(platform.name, systemImage: platform.icon)
+                                Label(platform.name.uiDisplay, systemImage: platform.icon)
                                 Spacer()
-                                Text(PlatformURL.validated(platform.url)?.host ?? "")
+                                Text((PlatformURL.validated(platform.url)?.host ?? "").uiDisplay)
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             .contentShape(Rectangle())

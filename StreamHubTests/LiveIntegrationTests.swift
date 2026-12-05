@@ -34,4 +34,10 @@ struct LiveIntegrationTests {
         #expect(!catalogue.platforms.isEmpty)
         #expect(catalogue.platforms.allSatisfy { Catalogue.validProviderURL($0.url) })
     }
+    @Test func liveWikidataMovieSearch() async throws {
+        let results = try await MovieDiscovery.search("The Godfather", background: true)
+        #expect(!results.isEmpty)
+        #expect(results.contains { $0.title.localizedStandardContains("The Godfather") })
+        #expect(results.allSatisfy { MovieDiscovery.validID($0.id) })
+    }
 }

@@ -106,11 +106,13 @@ try:
                 expect(page.locator("#stat-watched")).to_have_text("1")
                 page.get_by_role("button", name="Watched", exact=True).click()
                 movie = page.locator(".library-card").filter(has_text="Example Movie")
+                saved_link = movie.get_by_role("link", name="Open saved link for Example Movie")
+                expect(saved_link).to_have_attribute("href", "https://example.org/movie")
+                expect(saved_link).to_have_attribute("target", "_blank")
+                expect(saved_link).to_have_attribute("rel", "noopener noreferrer")
                 with page.expect_popup() as popup_info:
-                    movie.get_by_role("link", name="Open saved link for Example Movie").click()
-                popup = popup_info.value
-                expect(popup).to_have_url("https://example.org/movie")
-                popup.close()
+                    saved_link.click()
+                popup_info.value.close()
                 expect(page.locator("#stat-activity")).to_have_text("2")
 
                 page.get_by_role("button", name="Add title").click()

@@ -81,7 +81,7 @@ try:
                 expect(page.locator("#empty")).to_be_visible()
                 page.get_by_role("link", name="Privacy", exact=True).click()
                 expect(page.get_by_role("heading", name="Your data, your device.")).to_be_visible()
-                expect(page.get_by_text("Export JSON", exact=True)).to_have_count(0)
+                expect(page.locator("#library")).to_be_hidden()
                 page.get_by_role("link", name="Home", exact=True).click()
                 page.get_by_role("searchbox").first.fill("")
                 page.get_by_label("Category").select_option("")
@@ -110,6 +110,7 @@ try:
                     movie.get_by_role("link", name="Open saved link for Example Movie").click()
                 popup = popup_info.value
                 expect(popup).to_have_url("https://example.org/movie")
+                popup.close()
                 expect(page.locator("#stat-activity")).to_have_text("2")
 
                 page.get_by_role("button", name="Add title").click()

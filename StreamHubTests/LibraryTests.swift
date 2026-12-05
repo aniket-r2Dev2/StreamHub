@@ -100,8 +100,6 @@ import Testing
         #expect(item.watchedAt != nil)
         #expect(try reopened.mainContext.fetchCount(FetchDescriptor<LibraryEvent>()) == 1)
     }
-}
-
     @Test func acceptsWebBackupWithNativeDateEncodingAndWebExtension() throws {
         let text = """
         {
@@ -148,4 +146,4 @@ import Testing
         #expect(show.watchedAt == nil)
         #expect(try context.fetchCount(FetchDescriptor<LibraryEvent>()) == 1)
     }
-
+}

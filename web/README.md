@@ -6,19 +6,19 @@ The static web application includes the official provider directory, local favor
 
 Use Node 22 and Python 3.12 or a compatible supported version.
 
-\`\`\`sh
+```sh
 node --test web/tests/*.test.mjs
 node scripts/build_web.mjs
 python3 -m http.server 8000 --directory web/dist
-\`\`\`
+```
 
-Open http://localhost:8000. The build copies the canonical native catalogue and shared brand tokens and vector mark. Do not manually edit generated output. Cloudflare Pages can eventually serve \`web/dist\`; no deployment is configured.
+Open http://localhost:8000. The build copies the canonical native catalogue and shared brand tokens and vector mark. Do not manually edit generated output. Cloudflare Pages can eventually serve `web/dist`; no deployment is configured.
 
 ## Personal library
 
 My library supports movies, TV shows and bookmarks; watchlist and watched views; manually recorded watched status; activity history; search; edit and delete; and summary counts. Data stays in this browser's IndexedDB database. Version 2 adds library stores without deleting the existing version 1 favorites store.
 
-The JSON backup uses the native macOS \`LibraryBackup\` schema version 1: \`schemaVersion\`, \`items\` and \`events\`. Dates use Swift \`JSONEncoder\`'s default seconds-since-2001 reference date, so native and web library entries can be exchanged. Optional \`webExtension\` data stores provider favorite IDs; native decoding safely ignores this additional key. The web importer accepts native backups that omit optional \`link\` and \`watchedAt\` keys.
+The JSON backup uses the native macOS `LibraryBackup` schema version 1: `schemaVersion`, `items` and `events`. Dates use Swift `JSONEncoder`'s default seconds-since-2001 reference date, so native and web library entries can be exchanged. Optional `webExtension` data stores provider favorite IDs; native decoding safely ignores this additional key. The web importer accepts native backups that omit optional `link` and `watchedAt` keys.
 
 Import validates the entire file before writing. It is additive: existing IDs win, local edits are never overwritten, and history is imported only for new items. The import runs in one IndexedDB read/write transaction. Duplicate IDs, dangling activity, unsafe links, invalid dates, unsupported schema and files larger than 8 MiB are rejected. Export is a local file download. Keep backups somewhere private because they may contain saved links and activity.
 

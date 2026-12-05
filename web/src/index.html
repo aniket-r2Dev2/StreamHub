@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <meta name="description" content="Find and organize official streaming services with Watchvane. Private, local favorites.">
+  <meta name="description" content="Find, save and organize entertainment with Watchvane. Private, local-first and free.">
   <title>Watchvane | Your entertainment</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./tokens.css">
@@ -20,6 +20,7 @@
       <a class="brand" href="#home" aria-label="Watchvane home"><img src="./mark.svg" alt="" width="40" height="40"><span>watchvane</span></a>
       <nav aria-label="Main navigation">
         <a href="#home" data-route="home">Home</a>
+        <a href="#library" data-route="library">My library</a>
         <a href="#favorites" data-route="favorites">Favorites</a>
         <a href="#privacy" data-route="privacy">Privacy</a>
       </nav>
@@ -44,16 +45,84 @@
       <p id="empty" class="empty" hidden>No matching platforms. Try another search or filter.</p>
       <p class="fine-print">Region and pricing are catalogue hints, not verified title availability or current prices. Provider subscriptions and restrictions may apply. Links open official websites in a new tab.</p>
     </section>
+
+    <section id="library" aria-labelledby="library-title" hidden>
+      <div class="library-heading">
+        <div>
+          <p class="eyebrow">YOUR COLLECTION</p>
+          <h1 id="library-title">Your library.</h1>
+          <p class="library-subtitle">A private collection saved on this device.</p>
+        </div>
+        <div class="library-actions">
+          <button id="add-title" class="primary-button" type="button">Add title</button>
+          <button id="export-backup" type="button">Export JSON</button>
+          <label class="file-button">Import backup<input id="backup-file" type="file" accept=".json,application/json"></label>
+        </div>
+      </div>
+      <p id="library-status" class="notice status-notice" role="status" hidden></p>
+      <p id="library-error" class="notice" role="alert" hidden></p>
+      <div class="library-stats" aria-label="Library statistics">
+        <div class="stat-card"><span>To watch</span><strong id="stat-watchlist">0</strong></div>
+        <div class="stat-card"><span>Watched</span><strong id="stat-watched">0</strong></div>
+        <div class="stat-card"><span>Bookmarks</span><strong id="stat-bookmarks">0</strong></div>
+        <div class="stat-card"><span>Activity</span><strong id="stat-activity">0</strong></div>
+      </div>
+      <div class="library-tabs" role="group" aria-label="Library views">
+        <button type="button" data-library-tab="watchlist" aria-pressed="true">Watchlist</button>
+        <button type="button" data-library-tab="watched" aria-pressed="false">Watched</button>
+        <button type="button" data-library-tab="bookmarks" aria-pressed="false">Bookmarks</button>
+        <button type="button" data-library-tab="history" aria-pressed="false">History</button>
+      </div>
+      <div id="library-toolbar" class="library-toolbar">
+        <label>Search saved titles<input id="library-search" type="search" maxlength="100" placeholder="Search your library"></label>
+        <button id="clear-history" type="button" class="quiet-button">Clear activity</button>
+      </div>
+      <div id="library-items" class="library-grid"></div>
+      <div id="library-history" class="history-list" hidden></div>
+      <p id="library-empty" class="empty" hidden></p>
+      <p class="fine-print">Your library stays in this browser. Export a backup before clearing browser data or moving devices. Opening a saved link does not verify playback.</p>
+    </section>
+
     <section id="privacy" aria-labelledby="privacy-title" hidden>
       <p class="eyebrow">LOCAL FIRST</p>
       <h1 id="privacy-title">Your data, your device.</h1>
-      <p>Watchvane does not require an account, collect analytics or upload your favorites. Favorites are stored in IndexedDB in this browser and may be removed by your browser or when you clear site data.</p>
-      <p>Opening a streaming website leaves Watchvane. The provider may collect data under its own privacy policy. The hosting provider processes ordinary website requests. No external discovery APIs are used in this first web increment.</p>
-      <p>Watchvane does not provide streaming content, bypass DRM or verify subscription eligibility. Cross-device sync and backup/restore are not included in this increment.</p>
+      <p>Watchvane does not require an account, collect analytics or upload your favorites, library or activity. These are stored in IndexedDB in this browser and may be removed by your browser or when you clear site data.</p>
+      <p>Use Export JSON to keep a private backup, and Import backup to restore it on another device. Backups contain your saved titles, links and activity. Keep exported files somewhere private.</p>
+      <p>Opening a streaming website leaves Watchvane. The provider may collect data under its own privacy policy. The hosting provider processes ordinary website requests. No external discovery APIs are used in this web release.</p>
+      <p>Watchvane does not provide streaming content, bypass DRM or verify subscription eligibility. Cross-device sync is not included.</p>
       <a href="#home">Return to platforms</a>
     </section>
-    <noscript>Watchvane requires JavaScript for searching and saving favorites.</noscript>
+    <noscript>Watchvane requires JavaScript for searching and saving your library.</noscript>
   </main>
   <footer>Watchvane <span aria-hidden="true">·</span> A free, local-first entertainment companion.</footer>
+
+  <dialog id="entry-dialog" aria-labelledby="entry-dialog-title">
+    <form id="entry-form" class="dialog-content" novalidate>
+      <p class="eyebrow">YOUR COLLECTION</p>
+      <h2 id="entry-dialog-title">Add to your library</h2>
+      <label>Title<input id="entry-title" name="title" maxlength="200" required autocomplete="off"></label>
+      <label>Type<select id="entry-kind" name="kind"><option value="movie">Movie</option><option value="show">TV show</option><option value="bookmark">Bookmark</option></select></label>
+      <label>HTTPS link <span class="optional-label">(optional for movies and shows)</span><input id="entry-link" name="link" maxlength="4096" type="text" placeholder="https://..." autocomplete="url"></label>
+      <p id="entry-error" class="notice" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="cancel-entry" type="button" class="quiet-button">Cancel</button>
+        <button type="submit" class="primary-button">Save title</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="import-dialog" aria-labelledby="import-title">
+    <div class="dialog-content">
+      <p class="eyebrow">DATA PORTABILITY</p>
+      <h2 id="import-title">Restore your backup</h2>
+      <p id="import-summary"></p>
+      <p class="fine-print">Existing entries are kept. Only new IDs are added, and history is restored only for newly added entries. Nothing is overwritten or deleted.</p>
+      <p id="import-error" class="notice" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="cancel-import" type="button" class="quiet-button">Cancel</button>
+        <button id="confirm-import" type="button" class="primary-button">Import new entries</button>
+      </div>
+    </div>
+  </dialog>
 </body>
 </html>

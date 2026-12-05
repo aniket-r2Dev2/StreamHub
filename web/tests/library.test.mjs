@@ -1,0 +1,116 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  createLibraryBackup, fromNativeDate, parseLibraryBackup, previewLibraryImport,
+  toNativeDate, validateLibraryFields
+} from "../src/library.mjs";
+
+const itemID = "11111111-1111-4111-8111-111111111111";
+const eventID = "22222222-2222-4222-8222-222222222222";
+const favoriteID = "33333333-3333-4333-8333-333333333333";
+const epoch = 978307200000;
+const nativeFixture = JSON.stringify({
+  schemaVersion: 1,
+  items: [{
+    id: itemID, title: "Interoperable movie", kind: "movie",
+    link: "https://example.org/movie", createdAt: 0, watchedAt: 2
+  }, {
+    id: "44444444-4444-4444-8444-444444444444",
+    title: "A show with optional fields omitted", kind: "show", createdAt: 3
+  }],
+  events: [{ id: eventID, itemID, action: "markedWatched", date: 2 }],
+  webExtension: { schemaVersion: 1, favoritePlatformIDs: [favoriteID] }
+});
+
+test("reads native Swift JSONEncoder dates and tolerates the web-only extension", () => {
+  const backup = parseLibraryBackup(nativeFixture);
+  assert.equal(backup.items[0].createdAt, epoch);
+  assert.equal(backup.items[0].watchedAt, epoch + 2000);
+  assert.equal(backup.items[1].link, null);
+  assert.equal(backup.items[1].watchedAt, null);
+  assert.equal(backup.events[0].date, epoch + 2000);
+  assert.deepEqual(backup.favoritePlatformIDs, [favoriteID]);
+});
+
+test("writes the native LibraryBackup schema with Swift reference-date seconds", () => {
+  const text = createLibraryBackup([
+    { id: itemID, title: "Movie", kind: "movie", link: "https://example.org/movie", createdAt: epoch, watchedAt: epoch + 2000 }
+  ], [{ id: eventID, itemID, action: "markedWatched", date: epoch + 2000 }], new Set([favoriteID]));
+  const raw = JSON.parse(text);
+  assert.equal(raw.schemaVersion, 1);
+  assert.equal(raw.items[0].createdAt, 0);
+  assert.equal(raw.items[0].watchedAt, 2);
+  assert.equal(raw.events[0].date, 2);
+  assert.deepEqual(raw.webExtension, { schemaVersion: 1, favoritePlatformIDs: [favoriteID] });
+  assert.equal(parseLibraryBackup(text).items[0].watchedAt, epoch + 2000);
+});
+
+test("omits nil optional values as native Codable does", () => {
+  const text = createLibraryBackup([
+    { id: itemID, title: "Unwatched show", kind: "show", link: null, createdAt: epoch, watchedAt: null }
+  ], []);
+  const raw = JSON.parse(text);
+  assert.equal(Object.hasOwn(raw.items[0], "link"), false);
+  assert.equal(Object.hasOwn(raw.items[0], "watchedAt"), false);
+  assert.equal(parseLibraryBackup(text).items[0].watchedAt, null);
+});
+
+test("validates titles, HTTPS links and bookmark requirements", () => {
+  assert.deepEqual(validateLibraryFields({ title: "  Movie  ", kind: "movie", link: "" }),
+    { title: "Movie", kind: "movie", link: null });
+  for (const fields of [
+    { title: " ", kind: "movie", link: null },
+    { title: "x".repeat(201), kind: "movie", link: null },
+    { title: "Movie", kind: "unknown", link: null },
+    { title: "Bookmark", kind: "bookmark", link: null },
+    { title: "Bookmark", kind: "bookmark", link: "http://example.org" },
+    { title: "Bookmark", kind: "bookmark", link: "https://user:pass@example.org" },
+    { title: "Movie", kind: "movie", link: 42 },
+    { title: "Bookmark", kind: "bookmark", link: "javascript:alert(1)" },
+    { title: "Movie", kind: "movie", link: "https://example.org/a b" }
+  ]) assert.throws(() => validateLibraryFields(fields));
+});
+
+test("rejects malformed, unknown, duplicate and dangling backup data", () => {
+  assert.throws(() => parseLibraryBackup("{"));
+  assert.throws(() => parseLibraryBackup(JSON.stringify({ schemaVersion: 2, items: [], events: [] })));
+  const duplicate = JSON.parse(nativeFixture);
+  duplicate.items.push({ ...duplicate.items[0] });
+  assert.throws(() => parseLibraryBackup(JSON.stringify(duplicate)), /duplicate/);
+  const dangling = JSON.parse(nativeFixture);
+  dangling.events[0].itemID = "55555555-5555-4555-8555-555555555555";
+  assert.throws(() => parseLibraryBackup(JSON.stringify(dangling)), /unknown/);
+  const badBookmark = {
+    schemaVersion: 1,
+    items: [{ id: itemID, title: "Bookmark", kind: "bookmark", link: "https://example.org", createdAt: 0, watchedAt: 1 }],
+    events: []
+  };
+  assert.throws(() => parseLibraryBackup(JSON.stringify(badBookmark)), /watched status/);
+  const duplicateFavorites = JSON.parse(nativeFixture);
+  duplicateFavorites.webExtension.favoritePlatformIDs.push(favoriteID);
+  assert.throws(() => parseLibraryBackup(JSON.stringify(duplicateFavorites)), /duplicate/);
+  assert.throws(() => parseLibraryBackup(" ".repeat(8 * 1024 * 1024 + 1)), /8 MiB/);
+});
+
+test("import preview is additive and does not resurrect history for existing items", () => {
+  const backup = parseLibraryBackup(nativeFixture);
+  const currentItems = [{ ...backup.items[0], title: "Locally edited" }];
+  const currentEvents = [];
+  const first = previewLibraryImport(backup, currentItems, currentEvents, new Set());
+  assert.equal(first.newItems.length, 1);
+  assert.equal(first.newItems[0].title, "A show with optional fields omitted");
+  assert.equal(first.newEvents.length, 0);
+  assert.deepEqual(first.newFavorites, [favoriteID]);
+  const afterRestore = previewLibraryImport(backup, [...currentItems, ...first.newItems],
+    [...currentEvents, ...first.newEvents], new Set([favoriteID]));
+  assert.equal(afterRestore.newItems.length, 0);
+  assert.equal(afterRestore.newEvents.length, 0);
+  assert.equal(afterRestore.newFavorites.length, 0);
+  assert.equal(currentItems[0].title, "Locally edited");
+});
+
+test("Swift reference date conversion is stable", () => {
+  assert.equal(toNativeDate(epoch), 0);
+  assert.equal(fromNativeDate(0), epoch);
+  assert.equal(fromNativeDate(1), epoch + 1000);
+});
